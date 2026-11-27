@@ -6,11 +6,8 @@ const getApiUrl = () => {
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
       return 'http://localhost:5001/api';
     }
-    if (window.location.hostname === 'drawing-ochre.vercel.app') {
-      return '/api';
-    }
     if (window.location.hostname.endsWith('vercel.app')) {
-      return 'https://drawing-ochre.vercel.app/api';
+      return '/api';
     }
   }
   return 'https://drawing-8587.onrender.com/api';
