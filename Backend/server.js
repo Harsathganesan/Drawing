@@ -59,12 +59,16 @@ app.use(async (req, res, next) => {
   }
 });
 
-// Serve static files
-const uploadDir = path.join(__dirname, 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+// Serve static files (skip mkdir on read-only Vercel serverless filesystem)
+if (!process.env.VERCEL) {
+  const uploadDir = path.join(__dirname, 'uploads');
+  try {
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    app.use('/uploads', express.static(uploadDir));
+  } catch (_) {}
 }
-app.use('/uploads', express.static(uploadDir));
 
 // Routes
 app.use('/api/orders', orderRoutes);
@@ -84,7 +88,9 @@ app.get('/', (req, res) => res.send('Drawing App Backend is running...'));
 // Error handling middleware
 app.use((err, req, res, next) => {
   const errorLog = `[${new Date().toISOString()}] ${req.method} ${req.url}\n${err.stack}\n\n`;
-  fs.appendFileSync(path.join(__dirname, 'error.log'), errorLog);
+  try {
+    fs.appendFileSync(path.join(__dirname, 'error.log'), errorLog);
+  } catch (_) {}
   console.error(err.stack);
   res.status(500).json({ success: false, message: 'Internal Server Error', error: err.message });
 });
