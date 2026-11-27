@@ -84,7 +84,7 @@ const Contact = () => {
       <div className="contact-bg-video-wrapper" aria-hidden="true">
         <video
           className="contact-bg-video"
-          src="/bg-contact.mp4"
+          src="https://res.cloudinary.com/dahehk43c/video/upload/v1795777807/harsath_arts_backgrounds/bg_contact.mp4"
           autoPlay
           loop
           muted

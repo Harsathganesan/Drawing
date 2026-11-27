@@ -3,3 +3,7 @@
 Backend/.env
 frontend/.env
 
+frontend/public/bg-contact.mp4
+frontend/build/bg-contact.mp4
+frontend/public/bg-hero.mp4
+frontend/build/bg-hero.mp4
