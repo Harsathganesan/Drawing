@@ -512,40 +512,153 @@
 /* ── Mobile / Tablet ── */
 @media (max-width: 860px) {
   .simple-order-page {
-    padding: 82px 4% 36px;
+    padding: 78px 3.5% 28px;
     align-items: flex-start;
   }
 
   .simple-order-card {
-    padding: 22px 18px;
-    border-radius: 22px;
+    padding: 20px 16px;
+    border-radius: 20px;
   }
 
   .order-top-bar {
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+
+  .order-badge-pill {
+    display: none;
   }
 
   .order-heading-inline {
-    flex-wrap: wrap;
-    gap: 10px;
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .order-back-pill {
+    padding: 6px 13px;
+    font-size: 0.8rem;
+  }
+
+  .order-heading-inline h1 {
+    font-size: 1.38rem;
+  }
+
+  .order-heading-inline p {
+    font-size: 0.82rem;
   }
 
   .order-rect-grid {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 16px;
+  }
+
+  .order-rect-col {
+    gap: 14px;
+  }
+
+  .order-block-label {
+    font-size: 0.74rem;
   }
 
   .style-pill-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .style-pill-btn {
+    padding: 11px 12px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+
+  .style-pill-icon {
+    font-size: 1rem;
+  }
+
+  .style-pill-btn strong {
+    font-size: 0.88rem;
+  }
+
+  .style-pill-btn small {
+    font-size: 0.68rem;
   }
 
   .size-chip-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .size-chip-btn {
+    padding: 10px 4px;
+    border-radius: 12px;
+  }
+
+  .chip-size-name {
+    font-size: 0.92rem;
+  }
+
+  .chip-size-dim {
+    font-size: 0.62rem;
+  }
+
+  .chip-size-price {
+    font-size: 0.82rem;
   }
 
   .order-inputs-grid {
     grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .simple-input-group input {
+    padding: 11px 13px;
+    font-size: 0.9rem;
+    border-radius: 11px;
+  }
+
+  .simple-upload-area {
+    padding: 12px 14px;
+    border-radius: 12px;
+  }
+
+  .upload-empty-row {
+    font-size: 0.86rem;
+  }
+
+  .order-checkout-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-radius: 16px;
+    gap: 12px;
+  }
+
+  .checkout-total-box span {
+    font-size: 0.72rem;
+  }
+
+  .checkout-total-box strong {
+    font-size: 1.28rem;
+  }
+
+  .simple-submit-btn {
+    width: auto;
+    padding: 12px 20px;
+    font-size: 0.9rem;
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 390px) {
+  .size-chip-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .order-checkout-bar {
