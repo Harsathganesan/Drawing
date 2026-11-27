@@ -13,6 +13,7 @@ const connectDB = require('../Backend/config/db');
 const orderRoutes = require('../Backend/routes/orderRoutes');
 const feedbackRoutes = require('../Backend/routes/feedbackRoutes');
 const galleryRoutes = require('../Backend/routes/galleryRoutes');
+const priceRoutes = require('../Backend/routes/priceRoutes');
 
 const app = express();
 
@@ -57,6 +58,8 @@ app.use('/api/feedbacks', feedbackRoutes); // Added for admin compatibility
 app.use('/feedback', feedbackRoutes);
 app.use('/api/gallery', galleryRoutes);
 app.use('/gallery', galleryRoutes);
+app.use('/api/prices', priceRoutes);
+app.use('/prices', priceRoutes);
 
 // Health Checks
 app.get('/api/ping', (req, res) => res.json({ status: 'API is alive', time: new Date() }));

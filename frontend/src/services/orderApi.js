@@ -1,8 +1,19 @@
 import axios from 'axios';
 
-const API_URL =
-  process.env.REACT_APP_API_URL ||
-  (window.location.hostname === 'localhost' ? 'http://localhost:5001/api' : 'https://drawing-8587.onrender.com/api');
+const getApiUrl = () => {
+  if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
+  if (typeof window !== 'undefined') {
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      return 'http://localhost:5001/api';
+    }
+    if (window.location.hostname.endsWith('vercel.app')) {
+      return '/api';
+    }
+  }
+  return 'https://drawing-8587.onrender.com/api';
+};
+
+const API_URL = getApiUrl();
 
 const api = axios.create({
   baseURL: API_URL,
@@ -70,9 +81,9 @@ export const orderApi = {
       console.warn('Local storage error:', e);
     }
 
-    // 2. Try sending to backend
+    // 2. Try sending to backend (cap timeout so slow/cold-start server doesn't stall UI)
     try {
-      const response = await api.post('/orders', orderData);
+      const response = await api.post('/orders', orderData, { timeout: 10000 });
       return response.data;
     } catch (err) {
       console.log('Backend offline or slow; saved order locally:', err.message);

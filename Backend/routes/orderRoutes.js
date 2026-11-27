@@ -1,10 +1,13 @@
 // routes/orderRoutes.js
 const express = require('express');
+const crypto = require('crypto');
 const Order = require('../models/Order');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { storage, isCloudinaryConfigured } = require('../config/cloudinary');
+const { sendOrderToN8n } = require('../utils/n8nService');
+const { sendOrderStatusSms } = require('../utils/twilioService');
 const router = express.Router();
 
 const upload = multer({ 
@@ -107,11 +110,18 @@ router.post('/', async (req, res) => {
 
         console.log('✅ Order saved successfully to DB! ID:', savedOrder._id);
 
+        // Fire n8n webhook asynchronously so the customer doesn't wait on external webhook latency
+        sendOrderToN8n(savedOrder).catch((err) => {
+            console.error('Background n8n trigger error:', err.message);
+        });
+
         res.status(201).json({
             success: true,
             message: '✅ Order placed successfully!',
             orderId: savedOrder._id,
-            orderNumber: savedOrder.orderNumber
+            orderNumber: savedOrder.orderNumber,
+            status: savedOrder.status,
+            n8nTriggered: true
         });
 
     } catch (error) {
@@ -214,8 +224,8 @@ router.put('/:id', async (req, res) => {
             description: req.body.description,
             specialInstructions: req.body.specialInstructions,
             paymentMethod: req.body.paymentMethod,
-            deliveryDate: req.body.deliveryDate
-            // Note: status and quantity updates removed
+            deliveryDate: req.body.deliveryDate,
+            status: req.body.status
         };
 
         // Remove undefined fields
@@ -259,6 +269,158 @@ router.put('/:id', async (req, res) => {
         });
     }
 });
+
+// ===== SECURED TELEGRAM / N8N ACCEPT & DECLINE DECISION =====
+// POST or PATCH /api/orders/:id/decision
+async function handleOrderDecision(req, res) {
+    try {
+        const expectedSecret = process.env.N8N_ADMIN_SECRET;
+        if (!expectedSecret) {
+            return res.status(500).json({
+                success: false,
+                message: 'Server configuration error: N8N_ADMIN_SECRET is not set.'
+            });
+        }
+
+        const providedSecret =
+            req.headers['x-admin-secret'] ||
+            (req.headers['authorization']?.startsWith('Bearer ')
+                ? req.headers['authorization'].slice(7).trim()
+                : '') ||
+            req.body?.adminSecret ||
+            '';
+
+        const expectedBuf = Buffer.from(String(expectedSecret), 'utf8');
+        const providedBuf = Buffer.from(String(providedSecret), 'utf8');
+
+        if (
+            expectedBuf.length !== providedBuf.length ||
+            !crypto.timingSafeEqual(expectedBuf, providedBuf)
+        ) {
+            return res.status(401).json({
+                success: false,
+                message: 'Unauthorized: Invalid admin secret.'
+            });
+        }
+
+        // Optional Telegram user ID allowlist check
+        const allowedTelegramId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+        if (allowedTelegramId) {
+            const incomingTelegramId = String(
+                req.body?.telegramUserId ||
+                req.body?.telegram_user_id ||
+                req.headers['x-telegram-user-id'] ||
+                ''
+            ).trim();
+
+            if (!incomingTelegramId || incomingTelegramId !== String(allowedTelegramId).trim()) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Forbidden: Telegram user is not authorized to approve/decline orders.'
+                });
+            }
+        }
+
+        const rawDecision = String(req.body?.decision || req.body?.action || req.body?.status || '')
+            .trim()
+            .toLowerCase();
+
+        let targetStatus = null;
+        if (rawDecision === 'accept' || rawDecision === 'accepted') {
+            targetStatus = 'Accepted';
+        } else if (rawDecision === 'decline' || rawDecision === 'declined') {
+            targetStatus = 'Declined';
+        } else {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid decision. Use "accept" or "decline".'
+            });
+        }
+
+        const orderId = req.params.id;
+        if (!Order.base.Types.ObjectId.isValid(orderId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid order ID format.'
+            });
+        }
+
+        // Atomic conditional update prevents duplicate Accept/Decline race conditions
+        const updatedBy = req.body?.telegramUserId
+            ? `telegram:${req.body.telegramUserId}`
+            : 'n8n-telegram-admin';
+
+        const updatedOrder = await Order.findOneAndUpdate(
+            { _id: orderId, status: 'Pending' },
+            {
+                $set: {
+                    status: targetStatus,
+                    statusUpdatedAt: new Date(),
+                    statusUpdatedBy: updatedBy
+                }
+            },
+            { new: true }
+        );
+
+        if (!updatedOrder) {
+            const existingOrder = await Order.findById(orderId);
+            if (!existingOrder) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Order not found.'
+                });
+            }
+            return res.status(409).json({
+                success: false,
+                alreadyProcessed: true,
+                currentStatus: existingOrder.status,
+                orderId: existingOrder._id,
+                orderNumber: existingOrder.orderNumber,
+                message: `Order has already been ${existingOrder.status}. Duplicate action blocked.`
+            });
+        }
+
+        // Trigger customer SMS via Twilio only if not already sent
+        let smsResult = { sent: false, status: 'not_sent', error: null };
+        if (!updatedOrder.customerSmsSent) {
+            smsResult = await sendOrderStatusSms(updatedOrder, targetStatus);
+            await Order.findByIdAndUpdate(updatedOrder._id, {
+                $set: {
+                    customerSmsSent: smsResult.sent,
+                    customerSmsStatus: smsResult.status,
+                    customerSmsSid: smsResult.sid || '',
+                    customerSmsError: smsResult.error || ''
+                }
+            }).catch(() => {});
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: `Order ${targetStatus} successfully.`,
+            orderId: updatedOrder._id,
+            orderNumber: updatedOrder.orderNumber,
+            status: updatedOrder.status,
+            customerName: updatedOrder.customerName,
+            customerPhone: updatedOrder.customerPhone,
+            drawingType: updatedOrder.drawingType,
+            amount: updatedOrder.totalAmount ?? updatedOrder.price ?? 0,
+            smsSent: smsResult.sent,
+            smsStatus: smsResult.status,
+            smsSid: smsResult.sid || null,
+            smsError: smsResult.error || null
+        });
+    } catch (error) {
+        console.error('❌ Decision Endpoint Error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to process order decision.',
+            error: error.message
+        });
+    }
+}
+
+router.post('/:id/decision', handleOrderDecision);
+router.patch('/:id/decision', handleOrderDecision);
 
 // ===== DELETE ORDER =====
 // DELETE /api/orders/:id

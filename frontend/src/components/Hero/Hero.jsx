@@ -71,7 +71,7 @@ const Hero = () => {
                 <FaInstagram />
               </a>
               <a
-                href="https://wa.me/919047023266"
+                href="https://wa.me/918608445905"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-icon whatsapp"
@@ -94,7 +94,7 @@ const Hero = () => {
           </div>
         </div>
 
-        {/* Visual Illustration & Floating Badges */}
+        {/* Visual Illustration */}
         <div className="hero-visual reveal reveal-right">
           <div className="illustration-wrapper">
             <img
@@ -102,22 +102,6 @@ const Hero = () => {
               alt="Harsath Arts Masterpiece"
               className="main-illustration"
             />
-            {/* Floating Achievement Badges */}
-            <div className="floating-stat-badge badge-top-right">
-              <span className="badge-emoji">🎨</span>
-              <div>
-                <strong>Original Art</strong>
-                <small>Pure Graphite &amp; Color</small>
-              </div>
-            </div>
-
-            <div className="floating-stat-badge badge-bottom-left">
-              <span className="badge-emoji">✨</span>
-              <div>
-                <strong>Custom Orders</strong>
-                <small>Delivered Across India</small>
-              </div>
-            </div>
           </div>
         </div>
       </div>

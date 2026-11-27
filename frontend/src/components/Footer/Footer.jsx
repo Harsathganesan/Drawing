@@ -1,6 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { FaInstagram, FaWhatsapp, FaYoutube, FaPaintBrush, FaHeart, FaShieldAlt } from 'react-icons/fa';
+import { FaInstagram, FaWhatsapp, FaYoutube } from 'react-icons/fa';
 import './Footer.css';
 
 const Footer = () => {
@@ -15,9 +14,6 @@ const Footer = () => {
         <div className="footer-brand">
           <span className="footer-logo-name">harsatharts9</span>
           <p className="footer-tagline">Bringing Imagination to Life</p>
-          <p className="footer-desc">
-            Hand-crafted portraits &amp; artworks made with love — every stroke tells a story.
-          </p>
         </div>
 
         {/* Social links */}
@@ -30,19 +26,19 @@ const Footer = () => {
               rel="noopener noreferrer"
               className="footer-social-btn instagram"
               aria-label="Instagram"
+              title="Instagram"
             >
               <FaInstagram />
-              <span>Instagram</span>
             </a>
             <a
-              href="https://wa.me/919047023266"
+              href="https://wa.me/918608445905"
               target="_blank"
               rel="noopener noreferrer"
               className="footer-social-btn whatsapp"
               aria-label="WhatsApp"
+              title="WhatsApp"
             >
               <FaWhatsapp />
-              <span>WhatsApp</span>
             </a>
             <a
               href="https://youtube.com/@harsatharts928"
@@ -50,9 +46,9 @@ const Footer = () => {
               rel="noopener noreferrer"
               className="footer-social-btn youtube"
               aria-label="YouTube"
+              title="YouTube"
             >
               <FaYoutube />
-              <span>YouTube</span>
             </a>
           </div>
         </div>
@@ -64,12 +60,6 @@ const Footer = () => {
         <p className="footer-copy">
           © {year} <strong>harsatharts9</strong>. All rights reserved.
         </p>
-        <p className="footer-made-with">
-          Made with <FaHeart className="footer-heart" /> &amp; <FaPaintBrush className="footer-brush" />
-        </p>
-        <Link to="/admin" className="footer-admin-link" title="Owner Admin Access (Press ?)">
-          <FaShieldAlt className="footer-admin-icon" /> Admin Portal (?)
-        </Link>
       </div>
     </footer>
   );

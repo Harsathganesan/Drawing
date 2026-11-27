@@ -1,5 +1,6 @@
 const connectDB = require('../Backend/config/db');
 const Order = require('../Backend/models/Order');
+const { sendOrderToN8n } = require('../Backend/utils/n8nService');
 
 module.exports = async (req, res) => {
   // 1. Set CORS headers
@@ -95,12 +96,17 @@ module.exports = async (req, res) => {
 
     console.log('✅ Order saved in Vercel Serverless:', savedOrder._id);
 
+    // Trigger n8n webhook after DB save (errors handled safely without losing order)
+    const webhookResult = await sendOrderToN8n(savedOrder);
+
     // 8. Return Success Response
     return res.status(201).json({
       success: true,
       message: '✅ Order placed successfully!',
       orderId: savedOrder._id,
-      orderNumber: savedOrder.orderNumber
+      orderNumber: savedOrder.orderNumber,
+      status: savedOrder.status,
+      n8nTriggered: webhookResult.sent
     });
 
   } catch (error) {

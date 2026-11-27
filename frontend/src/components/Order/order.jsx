@@ -1,50 +1,97 @@
-import React, { useState } from 'react';
-import { FaShoppingCart, FaSpinner, FaArrowLeft, FaUser, FaEnvelope, FaPhone, FaPalette, FaRuler, FaImage } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import {
+  FaSpinner,
+  FaArrowLeft,
+  FaUser,
+  FaEnvelope,
+  FaPhone,
+  FaImage,
+  FaCheckCircle,
+  FaPencilAlt,
+  FaPalette
+} from 'react-icons/fa';
+import { useNavigate, useLocation } from 'react-router-dom';
 import orderApi from '../../services/orderApi';
+import priceService, { DEFAULT_PRICES } from '../../services/priceService';
 import './order.css';
+
+const SIZE_LIST = [
+  { key: 'A4', dim: '21 × 30 cm' },
+  { key: 'A3', dim: '30 × 42 cm' },
+  { key: 'A2', dim: '42 × 59 cm' },
+  { key: 'A1', dim: '59 × 84 cm' }
+];
 
 const Order = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [pricesData, setPricesData] = useState(DEFAULT_PRICES);
 
-  const priceMap = {
-    'A5': 799,
-    'A4': 999,
-    'A3': 1499,
-    'A2': 2499,
-    'A1': 4999,
-    'Custom': 1999
-  };
+  const initialDrawingType = location.state?.service || 'Pencil Art';
+  const initialSize = location.state?.size || 'A4';
 
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
-    drawingType: 'Pencil Sketch',
-    size: 'A4',
+    drawingType: initialDrawingType,
+    size: initialSize,
     referenceImage: null,
     imagePreview: null
   });
 
+  useEffect(() => {
+    const fetchPrices = async () => {
+      try {
+        const livePrices = await priceService.getPrices();
+        if (livePrices) setPricesData(livePrices);
+      } catch (err) {
+        console.warn('Failed to fetch prices for order form:', err);
+      }
+    };
+    fetchPrices();
+
+    const handlePriceUpdate = (e) => {
+      if (e?.detail) setPricesData(e.detail);
+      else fetchPrices();
+    };
+
+    window.addEventListener('harsath_prices_updated', handlePriceUpdate);
+    window.addEventListener('storage', handlePriceUpdate);
+    window.addEventListener('focus', fetchPrices);
+
+    return () => {
+      window.removeEventListener('harsath_prices_updated', handlePriceUpdate);
+      window.removeEventListener('storage', handlePriceUpdate);
+      window.removeEventListener('focus', fetchPrices);
+    };
+  }, []);
+
+  const isColor = formData.drawingType.toLowerCase().includes('color');
+  const serviceKey = isColor ? 'color' : 'pencil';
+  const activePrices = pricesData?.[serviceKey]?.prices || DEFAULT_PRICES[serviceKey].prices;
+  const currentPrice = activePrices[formData.size] || (isColor ? 999 : 699);
+
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       [e.target.name]: e.target.value
-    });
+    }));
   };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
       const previewUrl = URL.createObjectURL(file);
-      setFormData({
-        ...formData,
+      setFormData((prev) => ({
+        ...prev,
         referenceImage: file,
         imagePreview: previewUrl
-      });
+      }));
     }
   };
 
@@ -65,7 +112,6 @@ const Order = () => {
         }
       }
 
-      const totalAmount = priceMap[formData.size] || 999;
       const orderData = {
         customerName: formData.name,
         customerEmail: formData.email,
@@ -75,16 +121,16 @@ const Order = () => {
         drawingType: formData.drawingType,
         size: formData.size,
         quantity: 1,
-        price: totalAmount,
-        totalAmount: totalAmount,
+        price: currentPrice,
+        totalAmount: currentPrice,
         referenceImage: imageUrl || formData.imagePreview || '',
         paymentMethod: 'online',
-        specialInstructions: formData.message || formData.description || ''
+        specialInstructions: ''
       };
 
       await orderApi.createOrder(orderData);
       setSuccess(true);
-      setTimeout(() => navigate('/'), 3000);
+      setTimeout(() => navigate('/'), 1800);
     } catch (err) {
       setError(err.message || 'Failed to place order.');
     } finally {
@@ -93,154 +139,163 @@ const Order = () => {
   };
 
   return (
-    <div className="artistry-order-wrapper">
+    <div className="simple-order-page">
       {loading && (
         <div className="artistry-fullscreen-loader">
           <div className="artistry-loader-content">
             <FaSpinner className="artistry-loader-spinner" />
-            <h3>Processing Your Order...</h3>
-            <p>Please wait while we set up everything for you.</p>
+            <h3>Placing Your Order...</h3>
+            <p>Please wait a moment.</p>
           </div>
         </div>
       )}
-      <div className="artistry-order-container">
 
-        <div className="artistry-order-content">
-          {/* Left Column: Info & Navigation */}
-          <div className="artistry-left-panel reveal reveal-up">
-            <span className="artistry-tag">LET'S CREATE TOGETHER</span>
-            <h1 className="artistry-title">Place Your Order</h1>
-            <div className="artistry-underline"></div>
+      <div className="simple-order-card">
+        <div className="order-top-bar">
+          <div className="order-heading-inline">
+            <button type="button" className="order-back-pill" onClick={() => navigate('/')}>
+              <FaArrowLeft /> Back
+            </button>
+            <div>
+              <h1>Place Your Order</h1>
+              <p>Select style, size &amp; upload your reference photo.</p>
+            </div>
+          </div>
+          <span className="order-badge-pill">Custom Portrait</span>
+        </div>
 
-            <div className="artistry-description">
-              <p>Have a custom idea in mind?</p>
-              <p>Let's bring your vision to life.</p>
-              <p>Fill the form and tell me about your requirements.</p>
+        <form onSubmit={handleSubmit} className="simple-order-form">
+          <div className="order-rect-grid">
+            {/* Left Side: Art Style + Size + Photo */}
+            <div className="order-rect-col">
+              <div className="order-section-block">
+                <label className="order-block-label">1. Art Style</label>
+                <div className="style-pill-grid">
+                  <button
+                    type="button"
+                    className={`style-pill-btn ${!isColor ? 'active' : ''}`}
+                    onClick={() => setFormData((prev) => ({ ...prev, drawingType: 'Pencil Art' }))}
+                  >
+                    <FaPencilAlt className="style-pill-icon" />
+                    <div>
+                      <strong>Pencil Art</strong>
+                      <small>Graphite &amp; Charcoal</small>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`style-pill-btn ${isColor ? 'active color-style' : ''}`}
+                    onClick={() => setFormData((prev) => ({ ...prev, drawingType: 'Color Art' }))}
+                  >
+                    <FaPalette className="style-pill-icon" />
+                    <div>
+                      <strong>Color Art</strong>
+                      <small>Polychromos</small>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <div className="order-section-block">
+                <label className="order-block-label">2. Paper Size</label>
+                <div className="size-chip-grid">
+                  {SIZE_LIST.map((item) => {
+                    const selected = formData.size === item.key;
+                    const price = activePrices[item.key] || 0;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className={`size-chip-btn ${selected ? 'active' : ''}`}
+                        onClick={() => setFormData((prev) => ({ ...prev, size: item.key }))}
+                      >
+                        <span className="chip-size-name">{item.key}</span>
+                        <span className="chip-size-dim">{item.dim}</span>
+                        <span className="chip-size-price">₹{price}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="order-section-block">
+                <label className="order-block-label">3. Reference Photo</label>
+                <label htmlFor="ref-upload" className="simple-upload-area">
+                  {formData.imagePreview ? (
+                    <div className="upload-preview-row">
+                      <img src={formData.imagePreview} alt="Reference preview" className="upload-thumb" />
+                      <div className="upload-preview-info">
+                        <strong><FaCheckCircle /> {formData.referenceImage?.name}</strong>
+                        <span>Click to change photo</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="upload-empty-row">
+                      <FaImage className="upload-icon" />
+                      <span>Upload Reference Photo (JPG, PNG)</span>
+                    </div>
+                  )}
+                  <input type="file" id="ref-upload" accept="image/*" onChange={handleImageChange} />
+                </label>
+              </div>
             </div>
 
-            <button className="artistry-order-btn desktop-only" onClick={() => document.getElementById('main-order-form').scrollIntoView({ behavior: 'smooth' })}>
-              Order Now <FaShoppingCart className="cart-icon" />
-            </button>
-
-            <button className="artistry-back-btn desktop-only" onClick={() => navigate('/')}>
-              <FaArrowLeft className="back-icon" /> Back to Home
-            </button>
-          </div>
-
-          {/* Right Column: High-End Form */}
-          <div className="artistry-form-panel reveal reveal-up">
-            <form id="main-order-form" onSubmit={handleSubmit}>
-              <div className="form-sections-grid">
-
-                {/* Personal Info Section */}
-                <div className="form-column">
-                  <div className="form-field-group">
-                    <label className="field-label">
-                      <FaUser className="label-icon" /> Full Name *
-                    </label>
+            {/* Right Side: Contact Details + Checkout */}
+            <div className="order-rect-col order-rect-right">
+              <div className="order-section-block">
+                <label className="order-block-label">4. Your Details</label>
+                <div className="order-inputs-grid">
+                  <div className="simple-input-group">
+                    <label><FaUser /> Full Name *</label>
                     <input
                       type="text"
                       name="name"
-                      placeholder="Enter your full name"
                       value={formData.name}
                       onChange={handleChange}
                       required
                     />
                   </div>
 
-                  <div className="form-field-group">
-                    <label className="field-label">
-                      <FaEnvelope className="label-icon" /> Email *
-                    </label>
+                  <div className="simple-input-group">
+                    <label><FaPhone /> Phone / WhatsApp *</label>
+                    <input
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="simple-input-group full-span">
+                    <label><FaEnvelope /> Email *</label>
                     <input
                       type="email"
                       name="email"
-                      placeholder="your@email.com"
                       value={formData.email}
                       onChange={handleChange}
                       required
                     />
                   </div>
-
-                  <div className="form-field-group">
-                    <label className="field-label">
-                      <FaPhone className="label-icon" /> Phone Number *
-                    </label>
-                    <input
-                      type="tel"
-                      name="phone"
-                      placeholder="Your phone number"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      required
-                    />
-                    <span className="field-hint">Enter your mobile number</span>
-                  </div>
-                </div>
-
-                {/* Order Detail Section */}
-                <div className="form-column">
-                  <div className="form-field-group">
-                    <label className="field-label">
-                      <FaPalette className="label-icon" /> Drawing Type *
-                    </label>
-                    <select name="drawingType" value={formData.drawingType} onChange={handleChange} required>
-                      <option value="Pencil Sketch">Pencil Sketch</option>
-                      <option value="Charcoal Sketch">Charcoal Sketch</option>
-                      <option value="Watercolor Painting">Watercolor Painting</option>
-                      <option value="Oil Painting">Oil Painting</option>
-                      <option value="Digital Art">Digital Art</option>
-                    </select>
-                  </div>
-
-                  <div className="form-field-group">
-                    <label className="field-label">
-                      <FaRuler className="label-icon" /> Size *
-                    </label>
-                    <select name="size" value={formData.size} onChange={handleChange} required>
-                      <option value="A5">A5 - ₹799</option>
-                      <option value="A4">A4 - ₹999</option>
-                      <option value="A3">A3 - ₹1499</option>
-                      <option value="A2">A2 - ₹2499</option>
-                    </select>
-                  </div>
-
-                  <div className="form-field-group">
-                    <label className="field-label">
-                      <FaImage className="label-icon" /> Reference Photo
-                    </label>
-                    <div className="upload-box-wrapper">
-                      <label htmlFor="ref-upload" className="upload-box">
-                        <FaImage className="upload-main-icon" />
-                        <span className="upload-text">Upload Reference Photo</span>
-                        <span className="upload-hint">JPG, PNG (Max 5MB)</span>
-                        <input type="file" id="ref-upload" onChange={handleImageChange} />
-                      </label>
-                      {formData.referenceImage && (
-                        <div className="file-selected-indicator">
-                          ✅ {formData.referenceImage.name}
-                        </div>
-                      )}
-                    </div>
-                  </div>
                 </div>
               </div>
 
-              <div className="artistry-form-actions">
-                <button type="button" className="artistry-cancel-btn mobile-only" onClick={() => navigate('/')}>
-                  Cancel
-                </button>
-                <button type="submit" className="artistry-submit-btn" disabled={loading}>
+              <div className="order-checkout-bar">
+                <div className="checkout-total-box">
+                  <span>{formData.drawingType} • {formData.size}</span>
+                  <strong>₹{currentPrice}</strong>
+                </div>
+                <button type="submit" className="simple-submit-btn" disabled={loading}>
                   Confirm Order
                 </button>
               </div>
 
               {error && <p className="artistry-msg error">{error}</p>}
-              {success && <p className="artistry-msg success">Success! Your order is being processed.</p>}
-            </form>
+              {success && <p className="artistry-msg success">Order placed! Redirecting to home...</p>}
+            </div>
           </div>
-
-        </div>
+        </form>
       </div>
     </div>
   );

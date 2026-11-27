@@ -1,73 +1,122 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { FaHome, FaPlus } from 'react-icons/fa';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { FaHome } from 'react-icons/fa';
 import './Navbar.css';
 import logoImg from '../../assets/images/image.png';
+
+const NAV_ITEMS = [
+  { name: 'Home', id: 'home', path: '#home', icon: <FaHome className="home-icon" />, className: 'nav-home' },
+  { name: 'About', id: 'about', path: '#about', className: 'nav-about' },
+  { name: 'Services', id: 'services', path: '#services', className: 'nav-services' },
+  { name: 'Gallery', id: 'gallery', path: '#gallery', className: 'nav-gallery' },
+  { name: 'Contact Us', id: 'contact', path: '#contact', className: 'nav-contact' }
+];
+
+const THEME_COLORS = {
+  'Home': '#ef4444',
+  'About': '#3b82f6',
+  'Services': '#f59e0b',
+  'Gallery': '#0ea5e9',
+  'Contact Us': '#7c3aed',
+  'Order': '#f43f5e'
+};
 
 const Navbar = () => {
   const [activeLink, setActiveLink] = useState('Home');
   const [scrolled, setScrolled] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const isOrderPage = location.pathname === '/order';
+  const isServiceDetailPage = location.pathname.startsWith('/services');
 
   useEffect(() => {
     if (isOrderPage) {
       setActiveLink('Order');
+      return;
     }
-  }, [isOrderPage]);
 
-  const [isOpen, setIsOpen] = useState(false);
+    if (isServiceDetailPage) {
+      setActiveLink('Services');
+      return;
+    }
 
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 40);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    const updateActiveSection = () => {
+      const scrollY = window.scrollY;
+      setScrolled(scrollY > 36);
+
+      // If near bottom of page, highlight Contact Us
+      const nearBottom = window.innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
+      if (nearBottom) {
+        setActiveLink('Contact Us');
+        return;
+      }
+
+      const offset = 150;
+      let current = 'Home';
+
+      for (const item of NAV_ITEMS) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= offset) {
+          current = item.name;
+        }
+      }
+
+      setActiveLink(current);
+    };
+
+    updateActiveSection();
+    window.addEventListener('scroll', updateActiveSection, { passive: true });
+    window.addEventListener('resize', updateActiveSection, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', updateActiveSection);
+      window.removeEventListener('resize', updateActiveSection);
+    };
+  }, [isOrderPage, isServiceDetailPage, location.pathname]);
 
   const toggleMenu = () => {
-    setIsOpen(!isOpen);
+    setIsOpen((prev) => !prev);
   };
 
-  const handleNavClick = (name) => {
-    setActiveLink(name);
+  const handleNavClick = (e, item) => {
+    e.preventDefault();
+    setActiveLink(item.name);
     setIsOpen(false);
-  };
 
-  const navItems = [
-    { name: 'Home', path: '#home', icon: <FaHome className="home-icon" />, className: 'nav-home' },
-    { name: 'About', path: '#about', className: 'nav-about' },
-    { name: 'Services', path: '#services', className: 'nav-services' },
-    { name: 'Gallery', path: '#gallery', className: 'nav-gallery' },
-    { name: 'Contact Us', path: '#contact', className: 'nav-contact' }
-  ];
+    if (location.pathname !== '/') {
+      navigate('/');
+      setTimeout(() => {
+        const target = document.getElementById(item.id);
+        if (target) target.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+      return;
+    }
 
-  const themeColors = {
-    'Home': '#ef4444',
-    'About': '#3b82f6',
-    'Services': '#10b981',
-    'Gallery': '#8b5cf6',
-    'Contact Us': '#0d9488',
-    'Order': '#f43f5e'
+    const target = document.getElementById(item.id);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   return (
     <nav className={`navbar${scrolled ? ' scrolled' : ''}`}>
       <div className="nav-container">
         <Link
-          to="/order"
-          className="mobile-plus-btn"
-          onClick={() => setIsOpen(false)}
-          title="Place Your Order"
+          to="/"
+          className="logo-group"
+          onClick={() => {
+            setActiveLink('Home');
+            setIsOpen(false);
+          }}
         >
-          <div className="plus-icon-container">
-            <FaPlus />
-          </div>
-        </Link>
-
-        <Link to="/" className="logo-group" onClick={() => handleNavClick('Home')}>
           <img src={logoImg} alt="logo" className="logo-icon" />
           <div className="logo-text-wrapper">
-            <h1 className="logo-name">harsatharts9</h1>
+            <h1 className="logo-name">
+              harsath<span className="logo-name-gradient">arts9</span>
+            </h1>
             <span className="logo-tagline">Bringing Imagination to Life</span>
           </div>
         </Link>
@@ -79,41 +128,28 @@ const Navbar = () => {
         </div>
 
         <div className={`nav-links ${isOpen ? 'mobile-active' : ''}`}>
-          {navItems.map((item) => (
-            item.path.startsWith('#') ? (
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeLink === item.name;
+            const accent = THEME_COLORS[item.name];
+            return (
               <a
                 key={item.name}
                 href={item.path}
-                className={`nav-link ${item.className} ${activeLink === item.name ? 'active' : ''}`}
-                style={{ color: activeLink === item.name ? themeColors[item.name] : '' }}
-                onClick={() => handleNavClick(item.name)}
+                className={`nav-link ${item.className} ${isActive ? 'active' : ''}`}
+                style={isActive ? { color: accent } : undefined}
+                onClick={(e) => handleNavClick(e, item)}
               >
-                {item.icon && item.icon} {item.name}
-                {activeLink === item.name && (
-                  <div
-                    className="active-indicator"
-                    style={{ background: themeColors[item.name] }}
-                  ></div>
+                {item.icon && item.icon}
+                <span>{item.name}</span>
+                {isActive && (
+                  <span
+                    className="active-dot"
+                    style={{ backgroundColor: accent }}
+                  />
                 )}
               </a>
-            ) : (
-              <Link
-                key={item.name}
-                to={item.path}
-                className={`nav-link ${item.className} ${activeLink === item.name ? 'active' : ''}`}
-                style={{ color: activeLink === item.name ? themeColors[item.name] : '' }}
-                onClick={() => handleNavClick(item.name)}
-              >
-                {item.icon && item.icon} {item.name}
-                {activeLink === item.name && (
-                  <div
-                    className="active-indicator"
-                    style={{ background: themeColors[item.name] }}
-                  ></div>
-                )}
-              </Link>
-            )
-          ))}
+            );
+          })}
 
           <Link
             to="/order"
@@ -127,7 +163,7 @@ const Navbar = () => {
         <Link
           to="/order"
           className="place-order-btn desktop-only"
-          style={{ background: themeColors[activeLink] || '#f43f5e' }}
+          style={{ background: THEME_COLORS[activeLink] || '#f43f5e' }}
         >
           Place Your Order
         </Link>

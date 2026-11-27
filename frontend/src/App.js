@@ -4,6 +4,7 @@ import Navbar from './components/Navbar/Navbar';
 import Hero from './components/Hero/Hero';
 import About from './components/About/About';
 import Services from './components/Services/Services';
+import ServiceDetail from './components/Services/ServiceDetail';
 import Gallery from './components/Gallery/Gallery';
 import Contact from './components/Contact/Contact';
 import Order from './components/Order/order';
@@ -26,9 +27,13 @@ function AppContent() {
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
     });
+    window.__lenis = lenis;
     function raf(time) { lenis.raf(time); requestAnimationFrame(raf); }
     requestAnimationFrame(raf);
-    return () => lenis.destroy();
+    return () => {
+      window.__lenis = null;
+      lenis.destroy();
+    };
   }, [isAdminPage]);
 
   // Scroll reveals — re-runs on every route change
@@ -79,6 +84,7 @@ function AppContent() {
             <Footer />
           </>
         } />
+        <Route path="/services/:serviceId" element={<ServiceDetail />} />
         <Route path="/order" element={<Order />} />
         <Route path="/admin" element={<Admin />} />
       </Routes>

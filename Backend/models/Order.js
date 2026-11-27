@@ -70,7 +70,51 @@ const OrderSchema = new mongoose.Schema({
         default: 'online'
     },
 
-    // Tracking - Removed status field
+    // Order Status & Automation Tracking
+    status: {
+        type: String,
+        enum: ['Pending', 'Accepted', 'Declined', 'In Progress', 'Completed', 'Delivered', 'Cancelled'],
+        default: 'Pending'
+    },
+    statusUpdatedAt: {
+        type: Date,
+        default: null
+    },
+    statusUpdatedBy: {
+        type: String,
+        default: ''
+    },
+    n8nWebhookSent: {
+        type: Boolean,
+        default: false
+    },
+    n8nWebhookSentAt: {
+        type: Date,
+        default: null
+    },
+    n8nWebhookError: {
+        type: String,
+        default: ''
+    },
+    customerSmsSent: {
+        type: Boolean,
+        default: false
+    },
+    customerSmsStatus: {
+        type: String,
+        enum: ['not_sent', 'sent', 'failed', 'not_configured'],
+        default: 'not_sent'
+    },
+    customerSmsSid: {
+        type: String,
+        default: ''
+    },
+    customerSmsError: {
+        type: String,
+        default: ''
+    },
+
+    // Tracking
     orderNumber: {
         type: String,
         unique: true,
@@ -97,8 +141,9 @@ const OrderSchema = new mongoose.Schema({
     collection: 'orders' // Set collection name to 'orders'
 });
 
-// Indexes for better performance (Removed status index)
+// Indexes for better performance
 OrderSchema.index({ orderDate: -1 });
 OrderSchema.index({ customerEmail: 1 });
+OrderSchema.index({ status: 1 });
 
 module.exports = mongoose.models.Order || mongoose.model('Order', OrderSchema);

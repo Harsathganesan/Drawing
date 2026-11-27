@@ -7,6 +7,7 @@ const connectDB = require('./config/db');
 const orderRoutes = require('./routes/orderRoutes');
 const feedbackRoutes = require('./routes/feedbackRoutes');
 const galleryRoutes = require('./routes/galleryRoutes');
+const priceRoutes = require('./routes/priceRoutes');
 
 // Load env vars
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -73,6 +74,8 @@ app.use('/api/feedbacks', feedbackRoutes); // Added plural for admin compatibili
 app.use('/feedback', feedbackRoutes);
 app.use('/api/gallery', galleryRoutes);
 app.use('/gallery', galleryRoutes);
+app.use('/api/prices', priceRoutes);
+app.use('/prices', priceRoutes);
 
 // Health checks
 app.get('/api/ping', (req, res) => res.json({ status: 'API is alive', time: new Date() }));
