@@ -37,17 +37,21 @@
 
 /* ── Brand ── */
 .footer-logo-name {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-style: italic;
-  font-size: 1.7rem;
+  font-family: 'Syne', var(--font-heading), sans-serif;
+  font-style: normal;
+  font-size: 1.65rem;
   font-weight: 800;
-  background: linear-gradient(125deg, #ffffff 0%, #5eead4 55%, #fbbf24 100%);
+  color: #ffffff;
+  display: block;
+  margin-bottom: 4px;
+  letter-spacing: -0.6px;
+}
+
+.footer-logo-gradient {
+  background: linear-gradient(135deg, #f43f5e 0%, #fb923c 60%, #a855f7 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  display: block;
-  margin-bottom: 4px;
-  letter-spacing: -0.3px;
 }
 
 .footer-tagline {

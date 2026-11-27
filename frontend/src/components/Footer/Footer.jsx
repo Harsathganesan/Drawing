@@ -12,7 +12,9 @@ const Footer = () => {
       <div className="footer-container">
         {/* Brand */}
         <div className="footer-brand">
-          <span className="footer-logo-name">harsatharts9</span>
+          <span className="footer-logo-name">
+            harsath<span className="footer-logo-gradient">arts9</span>
+          </span>
           <p className="footer-tagline">Bringing Imagination to Life</p>
         </div>
 
