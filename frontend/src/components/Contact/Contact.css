@@ -634,13 +634,14 @@
 
   .contact-bg-video {
     object-position: center center;
-    opacity: 0.36;
+    opacity: 0.48;
+    filter: saturate(1.12) contrast(1.06);
     transform: scale(1.32);
     transform-origin: center center;
   }
 
   .contact-bg-video-overlay {
-    background: rgba(255, 255, 255, 0.56);
+    background: rgba(255, 255, 255, 0.38);
   }
 }
 
