@@ -125,9 +125,11 @@ router.post('/', async (req, res) => {
         });
 
     } catch (error) {
-        // Log the actual error to the console and a file for debugging
+        // Log the actual error to the console (and file when writable) for debugging
         const errorLog = `[${new Date().toISOString()}] ORDER SAVE FAILED: ${error.message}\n${error.stack}\n\n`;
-        fs.appendFileSync(path.join(__dirname, '..', 'error.log'), errorLog);
+        try {
+            fs.appendFileSync(path.join(__dirname, '..', 'error.log'), errorLog);
+        } catch (_) {}
         
         console.error('❌ CRITICAL ORDER SAVE ERROR:', error);
         
