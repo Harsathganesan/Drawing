@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FaHome } from 'react-icons/fa';
 import './Navbar.css';
-import logoImg from '../../assets/images/image.png';
+import logoImg from '../../assets/images/logo-ha.png';
 
 const NAV_ITEMS = [
   { name: 'Home', id: 'home', path: '#home', icon: <FaHome className="home-icon" />, className: 'nav-home' },
