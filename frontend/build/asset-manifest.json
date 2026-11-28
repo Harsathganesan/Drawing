@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/static/css/main.a6bb28fd.css",
-    "main.js": "/static/js/main.7fe4fe1f.js",
+    "main.css": "/static/css/main.bb4f2207.css",
+    "main.js": "/static/js/main.39d4c060.js",
     "static/media/about-artist.jpg": "/static/media/about-artist.bdf5d85015f8ee4cce10.jpg",
     "static/media/4.jpeg": "/static/media/4.f2dc309bbe0d2db3c324.jpeg",
     "static/media/2.jpeg": "/static/media/2.bd90734490030eb7238d.jpeg",
@@ -15,11 +15,11 @@
     "static/media/c5.jpeg": "/static/media/c5.b25158882e1845c889cd.jpeg",
     "static/media/logo-ha.png": "/static/media/logo-ha.d0b2d9baa727ae62cde9.png",
     "index.html": "/index.html",
-    "main.a6bb28fd.css.map": "/static/css/main.a6bb28fd.css.map",
-    "main.7fe4fe1f.js.map": "/static/js/main.7fe4fe1f.js.map"
+    "main.bb4f2207.css.map": "/static/css/main.bb4f2207.css.map",
+    "main.39d4c060.js.map": "/static/js/main.39d4c060.js.map"
   },
   "entrypoints": [
-    "static/css/main.a6bb28fd.css",
-    "static/js/main.7fe4fe1f.js"
+    "static/css/main.bb4f2207.css",
+    "static/js/main.39d4c060.js"
   ]
 }

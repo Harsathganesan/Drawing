@@ -10,7 +10,6 @@ import Contact from './components/Contact/Contact';
 import Order from './components/Order/order';
 import Footer from './components/Footer/Footer';
 import Admin from './components/Admin/Admin';
-import AdminSecretTrigger from './components/Admin/AdminSecretTrigger';
 import Lenis from 'lenis';
 import './App.css';
 
@@ -88,9 +87,6 @@ function AppContent() {
         <Route path="/order" element={<Order />} />
         <Route path="/admin" element={<Admin />} />
       </Routes>
-
-      {/* Secret '?' trigger for Admin access */}
-      <AdminSecretTrigger />
     </div>
   );
 }
