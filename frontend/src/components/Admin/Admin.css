@@ -3274,3 +3274,57 @@
     padding: 12px 16px;
   }
 }
+
+/* ── Accept & Decline WhatsApp Decision Buttons ── */
+.action-btn-accept,
+.action-btn-decline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.action-btn-accept {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.action-btn-accept:hover {
+  background: #059669;
+  color: #ffffff;
+  border-color: #059669;
+}
+
+.action-btn-decline {
+  background: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+
+.action-btn-decline:hover {
+  background: #e11d48;
+  color: #ffffff;
+  border-color: #e11d48;
+}
+
+.order-details-modal-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .order-details-modal-actions .action-btn-accept,
+  .order-details-modal-actions .action-btn-decline {
+    width: 100%;
+    padding: 12px 16px;
+  }
+}

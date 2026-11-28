@@ -309,6 +309,28 @@ const Admin = () => {
     loadOrders();
   };
 
+  const handleOrderDecision = async (order, decision) => {
+    const id = order._id || order.id || order.orderNumber;
+    const name = order.customerName || order.name || 'Customer';
+    const orderNum = order.orderNumber || String(id).slice(-8);
+    const artType = order.drawingType || 'Pencil Art';
+    const size = order.size || 'A4';
+    const amount = Number(order.totalAmount || order.price || 0).toLocaleString('en-IN');
+    const rawPhone = String(order.customerPhone || order.phone || '').replace(/\D/g, '');
+    const waPhone = rawPhone ? (rawPhone.startsWith('91') ? rawPhone : `91${rawPhone}`) : '';
+
+    await handleStatusChange(id, decision);
+
+    if (waPhone) {
+      const msg =
+        decision === 'Accepted'
+          ? `Hello ${name}! 🎨✨\n\nGreat news from *Harsath Arts*! Your artwork order has been *SELECTED & ACCEPTED*! ✅\n\n*Order Details:*\n• Order ID: #${orderNum}\n• Name: ${name}\n• Art Type: ${artType}\n• Paper Size: ${size}\n• Total Amount: ₹${amount}\n\nWe are excited to start working on your portrait. You can track your live order progress anytime using Order ID: *${orderNum}*.\n\nThank you for choosing Harsath Arts! 🙏`
+          : `Hello ${name},\n\nThank you sincerely for reaching out to *Harsath Arts* regarding your order (#${orderNum} - ${artType}, Size: ${size}).\n\nWe truly appreciate your interest, however we regret to inform you that your order has been *declined* at this time due to our current studio schedule. 🙏\n\nWe apologize for any inconvenience and hope to serve you again in the future. Thank you for your understanding!`;
+
+      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+  };
+
   const handleDeleteOrder = async (orderId) => {
     if (window.confirm('Are you sure you want to delete this order?')) {
       await orderApi.deleteOrder(orderId);
@@ -1133,6 +1155,20 @@ const Admin = () => {
                       )}
 
                       <div className="order-details-modal-actions">
+                        <button
+                          type="button"
+                          className="action-btn-accept"
+                          onClick={() => handleOrderDecision(ord, 'Accepted')}
+                        >
+                          <FaCheckCircle /> Accept &amp; Notify WP
+                        </button>
+                        <button
+                          type="button"
+                          className="action-btn-decline"
+                          onClick={() => handleOrderDecision(ord, 'Declined')}
+                        >
+                          <FaTimes /> Decline &amp; Notify WP
+                        </button>
                         {oCleanPhone && (
                           <a
                             href={`https://wa.me/${oCleanPhone.startsWith('91') ? oCleanPhone : '91' + oCleanPhone}?text=${oWaText}`}
@@ -1294,6 +1330,22 @@ const Admin = () => {
                               </td>
                               <td className="desktop-only-col" onClick={(e) => e.stopPropagation()}>
                                 <div className="action-buttons-group">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOrderDecision(order, 'Accepted')}
+                                    className="action-btn-accept"
+                                    title="Accept Order & Send WhatsApp"
+                                  >
+                                    <FaCheckCircle /> Accept
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOrderDecision(order, 'Declined')}
+                                    className="action-btn-decline"
+                                    title="Decline Order & Send Polite WhatsApp"
+                                  >
+                                    <FaTimes /> Decline
+                                  </button>
                                   {cleanPhone && (
                                     <a
                                       href={`https://wa.me/${cleanPhone.startsWith('91') ? cleanPhone : '91' + cleanPhone}?text=${whatsappText}`}
