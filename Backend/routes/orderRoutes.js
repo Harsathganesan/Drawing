@@ -104,6 +104,40 @@ router.post('/', async (req, res) => {
             });
         }
 
+async function getNextOrderNumber() {
+    const year = new Date().getFullYear();
+    const countersCol = Order.db.collection('counters');
+    const existingCounter = await countersCol.findOne({ _id: 'order_seq' });
+
+    if (!existingCounter) {
+        const existingOrders = await Order.find({}, { orderNumber: 1 }).lean();
+        let maxSeq = 0;
+        for (const ord of existingOrders) {
+            const num = String(ord.orderNumber || '');
+            if (/^\d{7,}$/.test(num)) {
+                const seqPart = parseInt(num.slice(4), 10);
+                if (!Number.isNaN(seqPart) && seqPart > maxSeq) maxSeq = seqPart;
+            }
+        }
+        await countersCol.updateOne(
+            { _id: 'order_seq' },
+            { $setOnInsert: { seq: maxSeq } },
+            { upsert: true }
+        );
+    }
+
+    const result = await countersCol.findOneAndUpdate(
+        { _id: 'order_seq' },
+        { $inc: { seq: 1 } },
+        { upsert: true, returnDocument: 'after' }
+    );
+    const seq = result?.seq ?? result?.value?.seq ?? 1;
+    return `${year}${String(seq).padStart(3, '0')}`;
+}
+
+        // Generate sequential order ID (e.g. 2026001, continuing across years like 2027002)
+        orderData.orderNumber = await getNextOrderNumber();
+
         // Create and save to MongoDB
         const order = new Order(orderData);
         const savedOrder = await order.save();
@@ -172,6 +206,55 @@ router.get('/', async (req, res) => {
     } catch (error) {
         console.error('Error fetching orders:', error);
         res.status(500).json([]); // Return empty array on error for admin stability
+    }
+});
+
+// ===== TRACK ORDER BY ORDER NUMBER =====
+// GET /api/orders/track/:orderNumber
+router.get('/track/:orderNumber', async (req, res) => {
+    try {
+        const cleanNumber = String(req.params.orderNumber || '').replace(/^#/, '').trim();
+        if (!cleanNumber) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please enter a valid Order ID.'
+            });
+        }
+
+        const escaped = cleanNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const order = await Order.findOne({
+            $or: [
+                { orderNumber: { $regex: new RegExp(`^${escaped}$`, 'i') } },
+                { orderNumber: { $regex: new RegExp(`^ORD-${escaped}$`, 'i') } }
+            ]
+        }).lean();
+
+        if (!order) {
+            return res.status(404).json({
+                success: false,
+                message: `No order found with ID "${cleanNumber}".`
+            });
+        }
+
+        res.json({
+            success: true,
+            order: {
+                orderNumber: order.orderNumber,
+                customerName: order.customerName,
+                drawingType: order.drawingType,
+                size: order.size,
+                status: order.status || 'Pending',
+                totalAmount: order.totalAmount ?? order.price ?? 0,
+                orderDate: order.orderDate || order.createdAt,
+                statusUpdatedAt: order.statusUpdatedAt || order.updatedAt
+            }
+        });
+    } catch (error) {
+        console.error('Error tracking order:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to track order.'
+        });
     }
 });
 

@@ -18,6 +18,7 @@ const THEME_COLORS = {
   'Services': '#f59e0b',
   'Gallery': '#0ea5e9',
   'Contact Us': '#7c3aed',
+  'Track Order': '#059669',
   'Order': '#f43f5e'
 };
 
@@ -28,11 +29,17 @@ const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const isOrderPage = location.pathname === '/order';
+  const isTrackPage = location.pathname === '/track';
   const isServiceDetailPage = location.pathname.startsWith('/services');
 
   useEffect(() => {
     if (isOrderPage) {
       setActiveLink('Order');
+      return;
+    }
+
+    if (isTrackPage) {
+      setActiveLink('Track Order');
       return;
     }
 
@@ -75,7 +82,7 @@ const Navbar = () => {
       window.removeEventListener('scroll', updateActiveSection);
       window.removeEventListener('resize', updateActiveSection);
     };
-  }, [isOrderPage, isServiceDetailPage, location.pathname]);
+  }, [isOrderPage, isTrackPage, isServiceDetailPage, location.pathname]);
 
   const toggleMenu = () => {
     setIsOpen((prev) => !prev);
@@ -150,6 +157,24 @@ const Navbar = () => {
               </a>
             );
           })}
+
+          <Link
+            to="/track"
+            className={`nav-link nav-track ${activeLink === 'Track Order' ? 'active' : ''}`}
+            style={activeLink === 'Track Order' ? { color: THEME_COLORS['Track Order'] } : undefined}
+            onClick={() => {
+              setActiveLink('Track Order');
+              setIsOpen(false);
+            }}
+          >
+            <span>Track Order</span>
+            {activeLink === 'Track Order' && (
+              <span
+                className="active-dot"
+                style={{ backgroundColor: THEME_COLORS['Track Order'] }}
+              />
+            )}
+          </Link>
 
           <Link
             to="/order"

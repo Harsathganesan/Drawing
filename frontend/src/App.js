@@ -8,6 +8,7 @@ import ServiceDetail from './components/Services/ServiceDetail';
 import Gallery from './components/Gallery/Gallery';
 import Contact from './components/Contact/Contact';
 import Order from './components/Order/order';
+import TrackOrder from './components/Track/TrackOrder';
 import Footer from './components/Footer/Footer';
 import Admin from './components/Admin/Admin';
 import Lenis from 'lenis';
@@ -85,6 +86,7 @@ function AppContent() {
         } />
         <Route path="/services/:serviceId" element={<ServiceDetail />} />
         <Route path="/order" element={<Order />} />
+        <Route path="/track" element={<TrackOrder />} />
         <Route path="/admin" element={<Admin />} />
       </Routes>
     </div>

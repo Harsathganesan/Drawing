@@ -1,0 +1,431 @@
+.track-order-page {
+  min-height: 100vh;
+  background: #f8fafc;
+  padding: 108px 20px 64px;
+  box-sizing: border-box;
+}
+
+.track-order-container {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.track-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #64748b;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  margin-bottom: 24px;
+  padding: 6px 12px 6px 0;
+  transition: color 0.2s ease;
+}
+
+.track-back-link:hover {
+  color: #0f172a;
+}
+
+.track-header-box {
+  text-align: left;
+  margin-bottom: 24px;
+}
+
+.track-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 10px;
+}
+
+.track-header-box h1 {
+  margin: 0 0 6px;
+  font-family: var(--font-heading, 'Manrope'), sans-serif;
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+}
+
+.track-header-box p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.track-search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  margin-bottom: 22px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.track-search-form:focus-within {
+  border-color: #0f172a;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+}
+
+.track-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.track-search-icon {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.track-input-wrap input {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: #0f172a;
+  background: transparent;
+}
+
+.track-input-wrap input::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.track-submit-btn {
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 22px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.track-submit-btn:hover:not(:disabled) {
+  background: #1e293b;
+  transform: translateY(-1px);
+}
+
+.track-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.track-error-banner {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.track-result-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.04);
+}
+
+.track-result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.track-id-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: #64748b;
+}
+
+.track-id-value {
+  margin: 3px 0 0;
+  font-size: 1.42rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.3px;
+}
+
+.track-status-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.track-status-pill.status-pending     { background: #fef3c7; color: #b45309; }
+.track-status-pill.status-accepted    { background: #dbeafe; color: #1d4ed8; }
+.track-status-pill.status-in-progress { background: #e0f2fe; color: #0369a1; }
+.track-status-pill.status-completed   { background: #dcfce7; color: #15803d; }
+.track-status-pill.status-delivered   { background: #d1fae5; color: #065f46; }
+.track-status-pill.status-declined,
+.track-status-pill.status-cancelled   { background: #fee2e2; color: #b91c1c; }
+
+.track-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.track-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  opacity: 0.4;
+  transition: opacity 0.25s ease;
+}
+
+.track-step.done {
+  opacity: 1;
+}
+
+.track-step-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #f8fafc;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  border: 1.5px solid #e2e8f0;
+}
+
+.track-step.done .track-step-icon {
+  background: #ecfdf5;
+  color: #059669;
+  border-color: #34d399;
+}
+
+.track-step.current .track-step-icon {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2);
+}
+
+.track-step-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.track-stopped-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  margin-bottom: 22px;
+}
+
+.track-stopped-banner p {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: #7f1d1d;
+}
+
+.track-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.track-detail-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.track-detail-item span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+}
+
+.track-detail-item strong {
+  font-size: 0.94rem;
+  color: #0f172a;
+}
+
+.spin-icon {
+  animation: trackSpin 0.9s linear infinite;
+}
+
+@keyframes trackSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 640px) {
+  .track-order-page {
+    padding: 90px 16px 40px;
+  }
+
+  .track-back-link {
+    margin-bottom: 16px;
+  }
+
+  .track-header-box {
+    margin-bottom: 18px;
+  }
+
+  .track-header-box h1 {
+    font-size: 1.55rem;
+  }
+
+  .track-header-box p {
+    font-size: 0.88rem;
+  }
+
+  .track-search-form {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .track-input-wrap {
+    padding: 8px 10px;
+  }
+
+  .track-submit-btn {
+    width: 100%;
+    padding: 12px 18px;
+  }
+
+  .track-result-card {
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+
+  .track-result-top {
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+  }
+
+  .track-id-value {
+    font-size: 1.25rem;
+  }
+
+  .track-stepper {
+    position: relative;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding-left: 2px;
+    margin-bottom: 20px;
+  }
+
+  .track-stepper::before {
+    content: '';
+    position: absolute;
+    left: 20px;
+    top: 18px;
+    bottom: 18px;
+    width: 2px;
+    background: #e2e8f0;
+    z-index: 0;
+  }
+
+  .track-step {
+    position: relative;
+    z-index: 1;
+    flex-direction: row;
+    text-align: left;
+    gap: 12px;
+  }
+
+  .track-step-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 0.88rem;
+    flex-shrink: 0;
+  }
+
+  .track-step-label {
+    font-size: 0.88rem;
+  }
+
+  .track-details-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .track-detail-item {
+    border: none;
+    border-bottom: 1px solid #f1f5f9;
+    border-radius: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .track-detail-item:last-child {
+    border-bottom: none;
+  }
+
+  .track-detail-item strong {
+    font-size: 0.9rem;
+    text-align: right;
+  }
+}

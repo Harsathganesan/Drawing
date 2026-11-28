@@ -62,10 +62,23 @@ const FEEDBACKS_STORAGE_KEY = 'harsath_feedbacks_v2';
 export const orderApi = {
   // Create new order
   createOrder: async (orderData) => {
+    const year = new Date().getFullYear();
+    let nextSeq = 1;
+    try {
+      const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+      for (const ord of existing) {
+        const num = String(ord.orderNumber || '');
+        if (/^\d{7,}$/.test(num)) {
+          const seqPart = parseInt(num.slice(4), 10);
+          if (!Number.isNaN(seqPart) && seqPart >= nextSeq) nextSeq = seqPart + 1;
+        }
+      }
+    } catch (_) {}
+
     const localOrder = {
       ...orderData,
       id: `ord_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-      orderNumber: `ORD-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
+      orderNumber: `${year}${String(nextSeq).padStart(3, '0')}`,
       orderDate: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       status: 'Pending'
@@ -84,11 +97,53 @@ export const orderApi = {
     // 2. Try sending to backend (cap timeout so slow/cold-start server doesn't stall UI)
     try {
       const response = await api.post('/orders', orderData, { timeout: 10000 });
+      const serverOrderNum = response.data?.orderNumber;
+      if (serverOrderNum) {
+        try {
+          const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+          const updated = existing.map((o) =>
+            o.id === localOrder.id ? { ...o, orderNumber: serverOrderNum, _id: response.data?.orderId || o._id } : o
+          );
+          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(updated));
+        } catch (_) {}
+      }
       return response.data;
     } catch (err) {
       console.log('Backend offline or slow; saved order locally:', err.message);
-      return { success: true, local: true, data: localOrder };
+      return { success: true, local: true, orderNumber: localOrder.orderNumber, data: localOrder };
     }
+  },
+
+  // Track single order by orderNumber
+  trackOrder: async (orderNumber) => {
+    const cleanId = String(orderNumber || '').replace(/^#/, '').trim();
+    if (!cleanId) {
+      throw new Error('Please enter a valid Order ID.');
+    }
+
+    try {
+      const response = await api.get(`/orders/track/${encodeURIComponent(cleanId)}`, { timeout: 10000 });
+      if (response.data?.success && response.data?.order) {
+        return response.data.order;
+      }
+    } catch (err) {
+      // If server returned 404, check localStorage fallback before failing
+      if (err?.status && err.status !== 404) {
+        console.warn('Track order server fallback:', err.message);
+      }
+    }
+
+    try {
+      const localList = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+      const found = localList.find((o) => {
+        const num = String(o.orderNumber || '').toLowerCase();
+        const target = cleanId.toLowerCase();
+        return num === target || num === `ord-${target}`;
+      });
+      if (found) return found;
+    } catch (_) {}
+
+    throw new Error(`No order found with ID "${cleanId}".`);
   },
 
   // Get all orders (Backend + Local sync)

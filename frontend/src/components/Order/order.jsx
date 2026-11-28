@@ -29,6 +29,7 @@ const Order = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [createdOrderNumber, setCreatedOrderNumber] = useState('');
   const [pricesData, setPricesData] = useState(DEFAULT_PRICES);
 
   const initialDrawingType = location.state?.service || 'Pencil Art';
@@ -128,9 +129,13 @@ const Order = () => {
         specialInstructions: ''
       };
 
-      await orderApi.createOrder(orderData);
+      const res = await orderApi.createOrder(orderData);
+      const ordNum = res?.orderNumber || res?.data?.orderNumber || '';
+      setCreatedOrderNumber(ordNum);
       setSuccess(true);
-      setTimeout(() => navigate('/'), 1800);
+      setTimeout(() => {
+        navigate(ordNum ? `/track?id=${encodeURIComponent(ordNum)}` : '/');
+      }, 2800);
     } catch (err) {
       setError(err.message || 'Failed to place order.');
     } finally {
@@ -292,7 +297,11 @@ const Order = () => {
               </div>
 
               {error && <p className="artistry-msg error">{error}</p>}
-              {success && <p className="artistry-msg success">Order placed! Redirecting to home...</p>}
+              {success && (
+                <p className="artistry-msg success">
+                  Order placed! {createdOrderNumber ? `Your Order ID: ${createdOrderNumber}. ` : ''}Redirecting to Track Order...
+                </p>
+              )}
             </div>
           </div>
         </form>

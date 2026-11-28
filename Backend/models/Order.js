@@ -119,12 +119,9 @@ const OrderSchema = new mongoose.Schema({
         type: String,
         unique: true,
         default: function () {
-            // Auto-generate order number: ORD-2024-TIMESTAMP-RANDOM format
-            const date = new Date();
-            const year = date.getFullYear();
-            const timestamp = Date.now().toString().slice(-4);
-            const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-            return `ORD-${year}-${timestamp}-${random}`;
+            const year = new Date().getFullYear();
+            const seqFallback = String(Date.now()).slice(-3);
+            return `${year}${seqFallback}`;
         }
     },
 
