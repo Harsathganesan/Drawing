@@ -88,6 +88,24 @@ const Navbar = () => {
     setIsOpen((prev) => !prev);
   };
 
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      if (window.__lenis) window.__lenis.stop();
+    } else {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+      if (window.__lenis) window.__lenis.start();
+    }
+
+    return () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+      if (window.__lenis) window.__lenis.start();
+    };
+  }, [isOpen]);
+
   const handleNavClick = (e, item) => {
     e.preventDefault();
     setActiveLink(item.name);
@@ -146,8 +164,10 @@ const Navbar = () => {
                 style={isActive ? { color: accent } : undefined}
                 onClick={(e) => handleNavClick(e, item)}
               >
-                {item.icon && item.icon}
-                <span>{item.name}</span>
+                <span className="nav-link-label">
+                  {item.icon && item.icon}
+                  <span>{item.name}</span>
+                </span>
                 {isActive && (
                   <span
                     className="active-dot"
@@ -193,6 +213,14 @@ const Navbar = () => {
           Place Your Order
         </Link>
       </div>
+
+      {isOpen && (
+        <div
+          className="nav-mobile-backdrop"
+          onClick={() => setIsOpen(false)}
+          aria-hidden="true"
+        />
+      )}
     </nav>
   );
 };

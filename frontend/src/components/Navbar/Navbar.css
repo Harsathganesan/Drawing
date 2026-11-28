@@ -230,7 +230,17 @@
 /* ═══════════════════════════════════
    RESPONSIVE — Tablet & Mobile Dropdown Card
    ═══════════════════════════════════ */
+.nav-link-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 @media (max-width: 1024px) {
+  .nav-container {
+    position: relative;
+    z-index: 1001;
+  }
   .navbar.scrolled {
     top: 0;
     width: 100%;
@@ -293,6 +303,22 @@
     width: 100%;
     box-sizing: border-box;
     background: transparent;
+  }
+
+  .nav-link-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .nav-mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.36);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 998;
+    touch-action: none;
   }
 
   .nav-link.active {
