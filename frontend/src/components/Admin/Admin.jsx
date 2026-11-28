@@ -12,7 +12,6 @@ import {
   FaExternalLinkAlt,
   FaSearch,
   FaArrowLeft,
-  FaEye,
   FaLock,
   FaSignOutAlt,
   FaSyncAlt,
@@ -28,14 +27,41 @@ import {
   FaPalette,
   FaRulerCombined,
   FaVideo,
-  FaPlay
+  FaPlay,
+  FaCog,
+  FaDatabase,
+  FaKey,
+  FaThLarge
 } from 'react-icons/fa';
 import orderApi from '../../services/orderApi';
 import galleryService, { getAutoThumbnail } from '../../services/galleryService';
 import priceService, { DEFAULT_PRICES } from '../../services/priceService';
+import logoHa from '../../assets/images/logo-ha.png';
 import './Admin.css';
 
 const DEFAULT_PIN = '1234';
+const ADMIN_PIN_STORAGE_KEY = 'harsath_admin_pin';
+
+const getApiBaseUrl = () => {
+  if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
+  if (typeof window !== 'undefined') {
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      return 'http://localhost:5001/api';
+    }
+    if (window.location.hostname.endsWith('vercel.app')) {
+      return '/api';
+    }
+  }
+  return 'https://drawing-8587.onrender.com/api';
+};
+
+const getStoredPin = () => {
+  try {
+    return localStorage.getItem(ADMIN_PIN_STORAGE_KEY) || DEFAULT_PIN;
+  } catch (_) {
+    return DEFAULT_PIN;
+  }
+};
 
 const Admin = () => {
   const navigate = useNavigate();
@@ -47,8 +73,11 @@ const Admin = () => {
   const [pinInput, setPinInput] = useState('');
   const [authError, setAuthError] = useState('');
 
-  // Active Tab: 'orders' | 'images' | 'videos' | 'prices' | 'messages'
-  const [activeTab, setActiveTab] = useState('orders');
+  // Active Tab: 'dashboard' | 'orders' | 'images' | 'videos' | 'prices' | 'messages' | 'settings'
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [showImageUpload, setShowImageUpload] = useState(false);
+  const [showVideoUpload, setShowVideoUpload] = useState(false);
 
   // Orders State
   const [orders, setOrders] = useState([]);
@@ -56,6 +85,7 @@ const Admin = () => {
   const [orderFilter, setOrderFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedImageModal, setSelectedImageModal] = useState(null);
+  const [selectedOrderModal, setSelectedOrderModal] = useState(null);
 
   // Gallery State (Images & Videos)
   const [artworks, setArtworks] = useState([]);
@@ -101,6 +131,20 @@ const Admin = () => {
   const [messages, setMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
 
+  // Settings State (DB Status & Password/PIN)
+  const [dbStatus, setDbStatus] = useState({
+    checking: false,
+    connected: null,
+    message: 'Not checked yet',
+    lastChecked: ''
+  });
+  const [pinForm, setPinForm] = useState({
+    currentPin: '',
+    newPin: '',
+    confirmPin: ''
+  });
+  const [pinMsg, setPinMsg] = useState({ type: '', text: '' });
+
   // Load Data on Auth
   useEffect(() => {
     if (isAuthenticated) {
@@ -128,6 +172,29 @@ const Admin = () => {
     loadGallery();
     loadPrices();
     loadMessages();
+    checkDbConnection();
+  };
+
+  const checkDbConnection = async () => {
+    setDbStatus((prev) => ({ ...prev, checking: true }));
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/ping`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json().catch(() => ({}));
+      setDbStatus({
+        checking: false,
+        connected: true,
+        message: data.status || 'Backend & MongoDB Connected',
+        lastChecked: new Date().toLocaleTimeString('en-IN')
+      });
+    } catch (err) {
+      setDbStatus({
+        checking: false,
+        connected: false,
+        message: err.message || 'Unable to reach backend API',
+        lastChecked: new Date().toLocaleTimeString('en-IN')
+      });
+    }
   };
 
   const loadOrders = async () => {
@@ -183,13 +250,46 @@ const Admin = () => {
   // Auth Handlers
   const handleLogin = (e) => {
     e.preventDefault();
-    if (pinInput.trim() === DEFAULT_PIN || pinInput.trim() === 'admin' || pinInput.trim() === 'admin123') {
+    const activePin = getStoredPin();
+    if (pinInput.trim() === activePin || pinInput.trim() === 'admin' || pinInput.trim() === 'admin123') {
       setIsAuthenticated(true);
       sessionStorage.setItem('harsath_admin_auth', 'true');
       setAuthError('');
     } else {
-      setAuthError('Incorrect PIN. Default PIN is 1234');
+      setAuthError('Incorrect PIN. Please check your Admin PIN.');
     }
+  };
+
+  const handleChangePin = (e) => {
+    e.preventDefault();
+    const currentStored = getStoredPin();
+    if (pinForm.currentPin.trim() !== currentStored) {
+      setPinMsg({ type: 'error', text: 'Current PIN is incorrect.' });
+      return;
+    }
+    if (pinForm.newPin.trim().length < 4) {
+      setPinMsg({ type: 'error', text: 'New PIN must be at least 4 characters.' });
+      return;
+    }
+    if (pinForm.newPin.trim() !== pinForm.confirmPin.trim()) {
+      setPinMsg({ type: 'error', text: 'New PIN and Confirm PIN do not match.' });
+      return;
+    }
+    try {
+      localStorage.setItem(ADMIN_PIN_STORAGE_KEY, pinForm.newPin.trim());
+      setPinMsg({ type: 'success', text: 'Admin PIN updated successfully!' });
+      setPinForm({ currentPin: '', newPin: '', confirmPin: '' });
+    } catch (err) {
+      setPinMsg({ type: 'error', text: 'Could not save PIN in browser storage.' });
+    }
+  };
+
+  const handleResetPin = () => {
+    try {
+      localStorage.removeItem(ADMIN_PIN_STORAGE_KEY);
+      setPinMsg({ type: 'success', text: `PIN reset to default (${DEFAULT_PIN}).` });
+      setPinForm({ currentPin: '', newPin: '', confirmPin: '' });
+    } catch (_) { }
   };
 
   const handleLogout = () => {
@@ -201,12 +301,22 @@ const Admin = () => {
   // Orders Handlers
   const handleStatusChange = async (orderId, newStatus) => {
     await orderApi.updateOrderStatus(orderId, newStatus);
+    setSelectedOrderModal((prev) => {
+      if (!prev) return prev;
+      const prevId = prev._id || prev.id || prev.orderNumber;
+      return prevId === orderId ? { ...prev, status: newStatus } : prev;
+    });
     loadOrders();
   };
 
   const handleDeleteOrder = async (orderId) => {
     if (window.confirm('Are you sure you want to delete this order?')) {
       await orderApi.deleteOrder(orderId);
+      setSelectedOrderModal((prev) => {
+        if (!prev) return prev;
+        const prevId = prev._id || prev.id || prev.orderNumber;
+        return prevId === orderId ? null : prev;
+      });
       loadOrders();
     }
   };
@@ -497,38 +607,6 @@ const Admin = () => {
     }
   };
 
-  const handleSaveAllPrices = async () => {
-    setSavingPriceService('all');
-    try {
-      await priceService.bulkUpdatePrices(servicePrices);
-      setPriceMsg({
-        type: 'success',
-        text: '✓ All service prices updated successfully in database! Public website reflected.'
-      });
-      setTimeout(() => setPriceMsg({ type: '', text: '' }), 4000);
-    } catch (err) {
-      setPriceMsg({ type: 'error', text: `Failed to update service prices: ${err.response?.data?.message || err.message}` });
-    } finally {
-      setSavingPriceService(null);
-    }
-  };
-
-  const handleResetDefaultPrices = async () => {
-    if (window.confirm('Reset all service prices to standard default prices?')) {
-      setSavingPriceService('reset');
-      try {
-        const def = await priceService.resetToDefaults();
-        setServicePrices(def);
-        setPriceMsg({ type: 'success', text: 'Restored default service pricing.' });
-        setTimeout(() => setPriceMsg({ type: '', text: '' }), 4000);
-      } catch (err) {
-        setPriceMsg({ type: 'error', text: 'Failed to reset prices.' });
-      } finally {
-        setSavingPriceService(null);
-      }
-    }
-  };
-
   const handleDeleteMessage = async (id) => {
     if (window.confirm('Delete this message?')) {
       await orderApi.deleteFeedback(id);
@@ -566,279 +644,464 @@ const Admin = () => {
   if (!isAuthenticated) {
     return (
       <div className="admin-lock-screen">
-        <div className="admin-lock-card">
-          <div className="lock-icon-wrapper">
-            <FaShieldAlt className="lock-icon" />
-          </div>
-          <h2>Harsath Arts — Admin Portal</h2>
-          <p className="lock-desc">Enter your Admin PIN to manage Orders, Gallery (Images & Videos) and Pricing</p>
-
-          <form onSubmit={handleLogin} className="lock-form">
-            <div className="pin-input-group">
-              <FaLock className="input-icon" />
-              <input
-                type="password"
-                placeholder="Enter PIN (Default: 1234)"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                autoFocus
-              />
+        <div className="lock-card-border-runner">
+          <div className="admin-lock-card">
+            <div className="lock-logo-ring">
+              <img src={logoHa} alt="harsatharts9" className="lock-brand-logo" />
             </div>
+            <span className="lock-brand-pill">Admin Access</span>
+            <h2 className="lock-brand-title">harsath<span>arts9</span></h2>
+            <p className="lock-desc">Enter your PIN to manage orders, gallery &amp; pricing</p>
 
-            {authError && <div className="auth-error-badge">{authError}</div>}
+            <form onSubmit={handleLogin} className="lock-form">
+              <div className="pin-input-group">
+                <FaLock className="input-icon" />
+                <input
+                  type="password"
+                  placeholder="Enter Admin PIN"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  autoFocus
+                />
+              </div>
 
-            <button type="submit" className="admin-primary-btn">
-              Unlock Dashboard
+              {authError && <div className="auth-error-badge">{authError}</div>}
+
+              <button type="submit" className="admin-primary-btn lock-submit-btn">
+                <FaShieldAlt /> Unlock Dashboard
+              </button>
+            </form>
+
+            <button onClick={() => navigate('/')} className="back-to-home-link">
+              <FaArrowLeft /> Back to Website
             </button>
-
-            <button
-              type="button"
-              className="quick-unlock-btn"
-              onClick={() => {
-                setPinInput(DEFAULT_PIN);
-                setIsAuthenticated(true);
-                sessionStorage.setItem('harsath_admin_auth', 'true');
-              }}
-            >
-              Quick Access (Default: 1234)
-            </button>
-          </form>
-
-          <button onClick={() => navigate('/')} className="back-to-home-link">
-            <FaArrowLeft /> Back to Website
-          </button>
+          </div>
         </div>
       </div>
     );
   }
 
+  const tabMeta = {
+    dashboard: { title: 'Studio Dashboard', subtitle: 'Overall analytics across orders, pending work, images, and videos' },
+    orders: { title: 'Customer Orders', subtitle: 'View and manage customer artwork orders' },
+    images: { title: 'Gallery Images', subtitle: 'Upload new artworks or browse & delete published images' },
+    videos: { title: 'Process Videos', subtitle: 'Upload drawing process videos or manage existing clips' },
+    prices: { title: 'Service Pricing', subtitle: 'Update Pencil Art and Color Art rates across paper sizes' },
+    messages: { title: 'Customer Inquiries', subtitle: 'Read and follow up on Contact Us messages' },
+    settings: { title: 'Settings', subtitle: 'Monitor database connection status and update Admin PIN' }
+  };
+
+  const currentTabInfo = tabMeta[activeTab] || tabMeta.dashboard;
+
+  const inProgressCount = orders.filter((o) => o.status === 'In Progress').length;
+  const completedCount = orders.filter((o) => o.status === 'Completed' || o.status === 'Delivered').length;
+
+  const handleSelectTab = (tab) => {
+    setActiveTab(tab);
+    setSelectedOrderModal(null);
+    setShowImageUpload(false);
+    setShowVideoUpload(false);
+    setMobileSidebarOpen(false);
+  };
+
   // ─── MAIN ADMIN DASHBOARD ───
   return (
     <div className="admin-dashboard-wrapper">
-      {/* Top Bar */}
-      <header className="admin-header">
-        <div className="admin-header-left">
-          <button onClick={() => navigate('/')} className="admin-nav-back-btn" title="View Main Site">
-            <FaArrowLeft />
-          </button>
-          <div className="admin-brand-info">
-            <h1>HARSATH ARTS <span>/ Admin</span></h1>
-            <p className="admin-subtitle">Live Store, Images, Videos & Pricing Management</p>
+      {mobileSidebarOpen && (
+        <div
+          className="admin-sidebar-backdrop"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left Sidebar (Desktop + Mobile Slide Drawer) */}
+      <aside className={`admin-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+        <div className="sidebar-brand">
+          <div className="sidebar-brand-left" onClick={() => navigate('/')}>
+            <img src={logoHa} alt="Harsath Arts" className="sidebar-logo-img" />
+            <div className="sidebar-brand-text">
+              <h2>harsath<span>arts9</span></h2>
+            </div>
           </div>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Close menu"
+          >
+            <FaTimes />
+          </button>
         </div>
 
-        <div className="admin-header-right">
-          <button onClick={loadAllData} className="admin-refresh-btn" title="Refresh Data">
-            <FaSyncAlt /> <span>Refresh</span>
+        <nav className="sidebar-nav" aria-label="Admin sections">
+          <button
+            className={`sidebar-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('dashboard')}
+          >
+            <span className="nav-item-left"><FaThLarge /> Dashboard</span>
           </button>
-          <button onClick={() => navigate('/')} className="admin-site-btn">
-            <FaExternalLinkAlt /> <span>View Site</span>
+
+          <button
+            className={`sidebar-nav-item ${activeTab === 'orders' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('orders')}
+          >
+            <span className="nav-item-left"><FaBoxOpen /> Orders</span>
+            <span className="nav-count-badge">{orders.length}</span>
           </button>
-          <button onClick={handleLogout} className="admin-logout-btn" title="Logout">
+
+          <button
+            className={`sidebar-nav-item ${activeTab === 'images' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('images')}
+          >
+            <span className="nav-item-left"><FaImages /> Manage Images</span>
+            <span className="nav-count-badge">{imageList.length}</span>
+          </button>
+
+          <button
+            className={`sidebar-nav-item ${activeTab === 'videos' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('videos')}
+          >
+            <span className="nav-item-left"><FaVideo /> Manage Videos</span>
+            <span className="nav-count-badge">{videoList.length}</span>
+          </button>
+
+          <button
+            className={`sidebar-nav-item ${activeTab === 'prices' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('prices')}
+          >
+            <span className="nav-item-left"><FaTags /> Service Pricing</span>
+          </button>
+
+          <button
+            className={`sidebar-nav-item ${activeTab === 'messages' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('messages')}
+          >
+            <span className="nav-item-left"><FaComments /> Inquiries</span>
+            <span className="nav-count-badge">{messages.length}</span>
+          </button>
+
+          <button
+            className={`sidebar-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('settings')}
+          >
+            <span className="nav-item-left"><FaCog /> Settings</span>
+          </button>
+        </nav>
+
+        <div className="sidebar-footer">
+          <button onClick={() => navigate('/')} className="sidebar-action-btn">
+            <FaExternalLinkAlt /> <span>View Live Site</span>
+          </button>
+          <button onClick={handleLogout} className="sidebar-action-btn danger">
             <FaSignOutAlt /> <span>Logout</span>
           </button>
         </div>
-      </header>
+      </aside>
 
-      {/* Metrics Row */}
-      <section className="admin-metrics-grid">
-        <div className="metric-card metric-orders">
-          <div className="metric-icon"><FaBoxOpen /></div>
-          <div className="metric-details">
-            <span className="metric-label">Total Orders</span>
-            <h3 className="metric-value">{orders.length}</h3>
-          </div>
-        </div>
-
-        <div className="metric-card metric-pending">
-          <div className="metric-icon"><FaClock /></div>
-          <div className="metric-details">
-            <span className="metric-label">Pending Orders</span>
-            <h3 className="metric-value">{pendingCount}</h3>
-          </div>
-        </div>
-
-        <div className="metric-card metric-gallery">
-          <div className="metric-icon"><FaImages /></div>
-          <div className="metric-details">
-            <span className="metric-label">Live Images</span>
-            <h3 className="metric-value">{imageList.length}</h3>
-          </div>
-        </div>
-
-        <div className="metric-card metric-videos">
-          <div className="metric-icon"><FaVideo /></div>
-          <div className="metric-details">
-            <span className="metric-label">Live Videos</span>
-            <h3 className="metric-value">{videoList.length}</h3>
-          </div>
-        </div>
-
-        <div className="metric-card metric-revenue">
-          <div className="metric-icon"><FaCheckCircle /></div>
-          <div className="metric-details">
-            <span className="metric-label">Total Revenue</span>
-            <h3 className="metric-value">₹{totalRevenue.toLocaleString('en-IN')}</h3>
-          </div>
-        </div>
-      </section>
-
-      {/* Navigation Tabs - Separate Images & Videos */}
-      <nav className="admin-tabs-nav">
-        <button
-          className={`admin-tab-btn ${activeTab === 'orders' ? 'active' : ''}`}
-          onClick={() => setActiveTab('orders')}
-        >
-          <FaBoxOpen /> Orders ({orders.length})
-        </button>
-        <button
-          className={`admin-tab-btn ${activeTab === 'images' ? 'active' : ''}`}
-          onClick={() => setActiveTab('images')}
-        >
-          <FaImages /> Manage Images ({imageList.length})
-        </button>
-        <button
-          className={`admin-tab-btn ${activeTab === 'videos' ? 'active' : ''}`}
-          onClick={() => setActiveTab('videos')}
-        >
-          <FaVideo /> Manage Videos ({videoList.length})
-        </button>
-        <button
-          className={`admin-tab-btn ${activeTab === 'prices' ? 'active' : ''}`}
-          onClick={() => setActiveTab('prices')}
-        >
-          <FaTags /> Service Pricing
-        </button>
-        <button
-          className={`admin-tab-btn ${activeTab === 'messages' ? 'active' : ''}`}
-          onClick={() => setActiveTab('messages')}
-        >
-          <FaComments /> Inquiries ({messages.length})
-        </button>
-      </nav>
-
-      {/* ─── TAB 1: CUSTOMER ORDERS ─── */}
-      {activeTab === 'orders' && (
-        <section className="admin-tab-content">
-          <div className="orders-toolbar">
-            <div className="orders-search-box">
-              <FaSearch />
-              <input
-                type="text"
-                placeholder="Search by customer name, phone, or order ID..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+      {/* Main Content Shell */}
+      <div className="admin-main-shell">
+        {/* Top Header Nav Bar */}
+        <header className="admin-header">
+          <div className="admin-header-left">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              className="admin-mobile-menu-btn"
+              aria-label="Open navigation menu"
+            >
+              <img src={logoHa} alt="Menu" className="mobile-round-logo-img" />
+            </button>
+            <div className="admin-header-brand" onClick={() => navigate('/')}>
+              <img src={logoHa} alt="Harsath Arts" className="admin-header-logo" />
+              <div className="admin-header-brand-text">
+                <span className="admin-topbar-name">harsath<span>arts9</span></span>
+              </div>
             </div>
+          </div>
 
-            <div className="orders-filter-chips">
-              {['ALL', 'Pending', 'Accepted', 'Declined', 'In Progress', 'Completed', 'Cancelled'].map((status) => (
-                <button
-                  key={status}
-                  className={`filter-chip ${orderFilter === status ? 'active' : ''}`}
-                  onClick={() => setOrderFilter(status)}
-                >
-                  {status}
+          <div className="admin-header-right">
+            <span className={`admin-live-pill ${dbStatus.connected === false ? 'offline' : ''}`}>
+              <span className="live-dot" /> {dbStatus.connected === false ? 'Offline' : 'Live'}
+            </span>
+            <button onClick={handleLogout} className="admin-logout-btn mobile-header-action" title="Logout" aria-label="Logout">
+              <FaSignOutAlt />
+            </button>
+          </div>
+        </header>
+
+        {/* Active Section Title Banner */}
+        {activeTab !== 'dashboard' && (
+          <div className="admin-page-banner">
+            <h1>{currentTabInfo.title}</h1>
+            <p className="admin-subtitle">{currentTabInfo.subtitle}</p>
+          </div>
+        )}
+
+        {/* ─── TAB 0: DASHBOARD ANALYTICS ─── */}
+        {activeTab === 'dashboard' && (() => {
+          const hour = new Date().getHours();
+          const greeting =
+            hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+          const todayLabel = new Date().toLocaleDateString('en-IN', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric'
+          });
+
+          const chartBars = [
+            { label: 'Pending', value: pendingCount, color: 'linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%)' },
+            { label: 'Progress', value: inProgressCount, color: 'linear-gradient(180deg, #38bdf8 0%, #0284c7 100%)' },
+            { label: 'Completed', value: completedCount, color: 'linear-gradient(180deg, #34d399 0%, #059669 100%)' },
+            { label: 'Images', value: imageList.length, color: 'linear-gradient(180deg, #c084fc 0%, #9333ea 100%)' },
+            { label: 'Videos', value: videoList.length, color: 'linear-gradient(180deg, #f472b6 0%, #db2777 100%)' },
+            { label: 'Inquiries', value: messages.length, color: 'linear-gradient(180deg, #fb923c 0%, #ea580c 100%)' }
+          ];
+          const maxBarVal = Math.max(1, ...chartBars.map((b) => b.value));
+
+          const pencilOrders = orders.filter((o) =>
+            (o.drawingType || 'Pencil Art').toLowerCase().includes('pencil')
+          ).length;
+          const colorOrders = Math.max(0, orders.length - pencilOrders);
+          const totalOrdersSafe = Math.max(1, orders.length);
+          const pencilPct = Math.round((pencilOrders / totalOrdersSafe) * 100);
+          const colorPct = Math.round((colorOrders / totalOrdersSafe) * 100);
+
+          return (
+            <section className="admin-tab-content dashboard-overview-section">
+              {/* Welcome Hero Banner */}
+              <div className="dashboard-welcome-card">
+                <div className="welcome-left">
+                  <span className="welcome-greeting-pill">{greeting}</span>
+                  <h2>Welcome, harsath<span>arts9</span></h2>
+                  <p>Here is your live studio overview for today.</p>
+                </div>
+                <div className="welcome-date-badge">
+                  <FaClock />
+                  <span>{todayLabel}</span>
+                </div>
+              </div>
+
+              <div className="dashboard-analytics-grid">
+                <button type="button" className="metric-card metric-orders clickable-metric" onClick={() => handleSelectTab('orders')}>
+                  <div className="metric-icon"><FaBoxOpen /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">Total Orders</span>
+                    <h3 className="metric-value">{orders.length}</h3>
+                  </div>
                 </button>
-              ))}
-            </div>
-          </div>
 
-          {loadingOrders ? (
-            <div className="admin-loading-state">
-              <FaSpinner className="spin-icon" /> Loading customer orders...
-            </div>
-          ) : filteredOrders.length === 0 ? (
-            <div className="admin-empty-state">
-              <FaBoxOpen className="empty-icon" />
-              <h3>No Orders Found</h3>
-              <p>Customer orders placed on the website will instantly appear right here.</p>
-            </div>
-          ) : (
-            <div className="orders-table-wrapper">
-              <table className="admin-orders-table">
-                <thead>
-                  <tr>
-                    <th>Order Info</th>
-                    <th>Customer Details</th>
-                    <th>Artwork Spec</th>
-                    <th>Reference Photo</th>
-                    <th>Total Price</th>
-                    <th>Status</th>
-                    <th>Quick Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredOrders.map((order) => {
-                    const id = order._id || order.id || order.orderNumber;
-                    const name = order.customerName || order.name || 'Anonymous Customer';
-                    const phone = order.customerPhone || order.phone || '';
-                    const email = order.customerEmail || order.email || '';
-                    const cleanPhone = phone.replace(/\D/g, '');
-                    const status = order.status || 'Pending';
-                    const orderDate = new Date(order.createdAt || order.orderDate || Date.now()).toLocaleDateString(
-                      'en-IN',
-                      { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
-                    );
+                <button type="button" className="metric-card metric-pending clickable-metric" onClick={() => handleSelectTab('orders')}>
+                  <div className="metric-icon"><FaClock /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">Pending</span>
+                    <h3 className="metric-value">{pendingCount}</h3>
+                  </div>
+                </button>
 
-                    const whatsappText = encodeURIComponent(
-                      `Hello ${name}! This is Harsath Arts regarding your order (${order.orderNumber || ''}) for ${order.drawingType || 'artwork'}. We are working on your sketch!`
-                    );
+                <button type="button" className="metric-card metric-progress clickable-metric" onClick={() => handleSelectTab('orders')}>
+                  <div className="metric-icon"><FaSpinner /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">In Progress</span>
+                    <h3 className="metric-value">{inProgressCount}</h3>
+                  </div>
+                </button>
 
-                    return (
-                      <tr key={id} className={`status-row-${status.toLowerCase().replace(' ', '-')}`}>
-                        <td className="cell-order-id">
-                          <span className="order-number-badge">{order.orderNumber || id.slice(-8)}</span>
-                          <span className="order-date-text">{orderDate}</span>
-                        </td>
+                <button type="button" className="metric-card metric-completed clickable-metric" onClick={() => handleSelectTab('orders')}>
+                  <div className="metric-icon"><FaCheckCircle /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">Completed</span>
+                    <h3 className="metric-value">{completedCount}</h3>
+                  </div>
+                </button>
 
-                        <td className="cell-customer">
-                          <strong className="customer-name">{name}</strong>
-                          <div className="customer-contact-links">
-                            {cleanPhone && (
-                              <a href={`tel:${cleanPhone}`} className="phone-link">
-                                <FaPhone /> {phone}
-                              </a>
-                            )}
-                            {email && <span className="email-text">{email}</span>}
+                <button type="button" className="metric-card metric-gallery clickable-metric" onClick={() => handleSelectTab('images')}>
+                  <div className="metric-icon"><FaImages /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">Gallery Images</span>
+                    <h3 className="metric-value">{imageList.length}</h3>
+                  </div>
+                </button>
+
+                <button type="button" className="metric-card metric-videos clickable-metric" onClick={() => handleSelectTab('videos')}>
+                  <div className="metric-icon"><FaVideo /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">Studio Videos</span>
+                    <h3 className="metric-value">{videoList.length}</h3>
+                  </div>
+                </button>
+
+                <button type="button" className="metric-card metric-revenue clickable-metric" onClick={() => handleSelectTab('orders')}>
+                  <div className="metric-icon"><FaTags /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">Total Revenue</span>
+                    <h3 className="metric-value">₹{totalRevenue.toLocaleString('en-IN')}</h3>
+                  </div>
+                </button>
+
+                <button type="button" className="metric-card metric-inquiries clickable-metric" onClick={() => handleSelectTab('messages')}>
+                  <div className="metric-icon"><FaComments /></div>
+                  <div className="metric-details">
+                    <span className="metric-label">Inquiries</span>
+                    <h3 className="metric-value">{messages.length}</h3>
+                  </div>
+                </button>
+              </div>
+
+              {/* Innovative Studio Analytics Bar Charts */}
+              <div className="dashboard-charts-grid">
+                <div className="admin-card chart-card">
+                  <div className="chart-card-header">
+                    <div>
+                      <h3>Studio Activity Overview</h3>
+                      <p>Live distribution across orders, media library &amp; inquiries</p>
+                    </div>
+                  </div>
+                  <div className="studio-bar-chart">
+                    {chartBars.map((bar) => {
+                      const heightPct = bar.value === 0 ? 8 : Math.max(16, Math.round((bar.value / maxBarVal) * 100));
+                      return (
+                        <div key={bar.label} className="studio-bar-col">
+                          <span className="studio-bar-count">{bar.value}</span>
+                          <div className="studio-bar-track">
+                            <div
+                              className="studio-bar-fill"
+                              style={{ height: `${heightPct}%`, background: bar.color }}
+                            />
                           </div>
-                        </td>
+                          <span className="studio-bar-label">{bar.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                        <td className="cell-spec">
-                          <span className="art-type-tag">{order.drawingType || 'Pencil Art'}</span>
-                          <span className="art-size-tag">Size: {order.size || 'A4'}</span>
-                          {order.specialInstructions && (
-                            <p className="special-notes" title={order.specialInstructions}>
-                              "{order.specialInstructions}"
-                            </p>
-                          )}
-                        </td>
+                <div className="admin-card chart-card">
+                  <div className="chart-card-header">
+                    <div>
+                      <h3>Art Style Demand</h3>
+                      <p>Pencil Art vs Color Art order share</p>
+                    </div>
+                  </div>
+                  <div className="art-style-bars">
+                    <div className="style-progress-row">
+                      <div className="style-progress-meta">
+                        <span><FaPencilAlt /> Pencil Art</span>
+                        <strong>{pencilOrders} ({orders.length ? pencilPct : 0}%)</strong>
+                      </div>
+                      <div className="style-progress-track">
+                        <div
+                          className="style-progress-fill pencil-fill"
+                          style={{ width: `${orders.length ? pencilPct : 0}%` }}
+                        />
+                      </div>
+                    </div>
 
-                        <td className="cell-photo">
-                          {order.referenceImage ? (
-                            <button
-                              onClick={() => setSelectedImageModal(order.referenceImage)}
-                              className="ref-thumb-btn"
-                              title="Click to zoom image"
-                            >
-                              <img src={order.referenceImage} alt="Reference" />
-                              <span className="zoom-hint"><FaEye /> Zoom</span>
-                            </button>
+                    <div className="style-progress-row">
+                      <div className="style-progress-meta">
+                        <span><FaPalette /> Color Art</span>
+                        <strong>{colorOrders} ({orders.length ? colorPct : 0}%)</strong>
+                      </div>
+                      <div className="style-progress-track">
+                        <div
+                          className="style-progress-fill color-fill"
+                          style={{ width: `${orders.length ? colorPct : 0}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="completion-summary-strip">
+                      <span>Order Completion Rate</span>
+                      <strong>{orders.length ? Math.round((completedCount / orders.length) * 100) : 0}%</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          );
+        })()}
+
+        {/* ─── TAB 1: CUSTOMER ORDERS ─── */}
+        {activeTab === 'orders' && (
+          <section className="admin-tab-content">
+            {selectedOrderModal ? (() => {
+              const ord = selectedOrderModal;
+              const oid = ord._id || ord.id || ord.orderNumber;
+              const oName = ord.customerName || ord.name || 'Anonymous Customer';
+              const oPhone = ord.customerPhone || ord.phone || '';
+              const oEmail = ord.customerEmail || ord.email || '';
+              const oCleanPhone = oPhone.replace(/\D/g, '');
+              const oStatus = ord.status || 'Pending';
+              const oDate = new Date(ord.createdAt || ord.orderDate || Date.now()).toLocaleDateString(
+                'en-IN',
+                { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+              );
+              const oWaText = encodeURIComponent(
+                `Hello ${oName}! This is Harsath Arts regarding your order (${ord.orderNumber || ''}) for ${ord.drawingType || 'artwork'}.`
+              );
+
+              return (
+                <div className="order-details-page">
+                  <button
+                    type="button"
+                    className="order-back-btn"
+                    onClick={() => setSelectedOrderModal(null)}
+                  >
+                    <FaArrowLeft /> Back to Orders
+                  </button>
+
+                  <div className="order-details-page-card">
+                    <div className="order-details-page-header">
+                      <div>
+                        <h2><FaBoxOpen /> Order {ord.orderNumber || oid.slice(-8)}</h2>
+                        <span className="order-modal-date">{oDate}</span>
+                      </div>
+                      <span className={`order-detail-status-pill status-${oStatus.toLowerCase().replace(' ', '-')}`}>
+                        {oStatus}
+                      </span>
+                    </div>
+
+                    <div className="order-details-modal-body">
+                      <div className="order-detail-grid">
+                        <div className="order-detail-box">
+                          <span className="detail-box-label">Customer Name</span>
+                          <strong>{oName}</strong>
+                        </div>
+                        <div className="order-detail-box">
+                          <span className="detail-box-label">Phone / WhatsApp</span>
+                          {oCleanPhone ? (
+                            <a href={`tel:${oCleanPhone}`} className="detail-box-link"><FaPhone /> {oPhone}</a>
                           ) : (
-                            <span className="no-photo-badge">No photo</span>
+                            <strong>—</strong>
                           )}
-                        </td>
-
-                        <td className="cell-price">
-                          <strong>₹{Number(order.totalAmount || order.price || 0).toLocaleString('en-IN')}</strong>
-                          <span className="payment-method-badge">{order.paymentMethod || 'Online'}</span>
-                        </td>
-
-                        <td className="cell-status">
+                        </div>
+                        <div className="order-detail-box full-row">
+                          <span className="detail-box-label">Email</span>
+                          {oEmail ? (
+                            <a href={`mailto:${oEmail}`} className="detail-box-link">{oEmail}</a>
+                          ) : (
+                            <strong>—</strong>
+                          )}
+                        </div>
+                        <div className="order-detail-box">
+                          <span className="detail-box-label">Art Type</span>
+                          <strong>{ord.drawingType || 'Pencil Art'}</strong>
+                        </div>
+                        <div className="order-detail-box">
+                          <span className="detail-box-label">Paper Size</span>
+                          <strong>{ord.size || 'A4'}</strong>
+                        </div>
+                        <div className="order-detail-box">
+                          <span className="detail-box-label">Total Amount</span>
+                          <strong className="detail-price-val">₹{Number(ord.totalAmount || ord.price || 0).toLocaleString('en-IN')}</strong>
+                        </div>
+                        <div className="order-detail-box">
+                          <span className="detail-box-label">Status</span>
                           <select
-                            value={status}
-                            onChange={(e) => handleStatusChange(id, e.target.value)}
-                            className={`status-selector status-${status.toLowerCase().replace(' ', '-')}`}
+                            value={oStatus}
+                            onChange={(e) => handleStatusChange(oid, e.target.value)}
+                            className={`status-selector status-${oStatus.toLowerCase().replace(' ', '-')}`}
                           >
                             <option value="Pending">Pending</option>
                             <option value="Accepted">Accepted</option>
@@ -848,770 +1111,1094 @@ const Admin = () => {
                             <option value="Delivered">Delivered</option>
                             <option value="Cancelled">Cancelled</option>
                           </select>
-                        </td>
+                        </div>
+                      </div>
 
-                        <td className="cell-actions">
-                          <div className="action-buttons-group">
-                            {cleanPhone && (
-                              <a
-                                href={`https://wa.me/${cleanPhone.startsWith('91') ? cleanPhone : '91' + cleanPhone}?text=${whatsappText}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="action-btn-whatsapp"
-                                title="Chat on WhatsApp"
-                              >
-                                <FaWhatsapp /> Chat
-                              </a>
-                            )}
+                      {ord.specialInstructions && (
+                        <div className="order-detail-box full-row">
+                          <span className="detail-box-label">Special Instructions</span>
+                          <p className="detail-notes-text">{ord.specialInstructions}</p>
+                        </div>
+                      )}
+
+                      {ord.referenceImage && (
+                        <div className="order-detail-photo-box">
+                          <span className="detail-box-label">Reference Photo</span>
+                          <img
+                            src={ord.referenceImage}
+                            alt="Reference"
+                            onClick={() => setSelectedImageModal(ord.referenceImage)}
+                          />
+                        </div>
+                      )}
+
+                      <div className="order-details-modal-actions">
+                        {oCleanPhone && (
+                          <a
+                            href={`https://wa.me/${oCleanPhone.startsWith('91') ? oCleanPhone : '91' + oCleanPhone}?text=${oWaText}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="action-btn-whatsapp"
+                          >
+                            <FaWhatsapp /> Chat on WhatsApp
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="action-btn-delete"
+                          onClick={() => handleDeleteOrder(oid)}
+                        >
+                          <FaTrash /> Delete Order
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })() : (
+              <>
+                <div className="orders-toolbar">
+                  <div className="orders-search-box">
+                    <FaSearch />
+                    <input
+                      type="text"
+                      placeholder="Search by customer name, phone, or order ID..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="orders-filter-dropdown-wrap">
+                    <select
+                      className="orders-status-dropdown"
+                      value={orderFilter}
+                      onChange={(e) => setOrderFilter(e.target.value)}
+                      aria-label="Filter orders by status"
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Accepted">Accepted</option>
+                      <option value="Declined">Declined</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Delivered">Delivered</option>
+                      <option value="Cancelled">Cancelled</option>
+                    </select>
+                  </div>
+                </div>
+
+                {loadingOrders ? (
+                  <div className="admin-loading-state">
+                    <FaSpinner className="spin-icon" /> Loading customer orders...
+                  </div>
+                ) : filteredOrders.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <FaBoxOpen className="empty-icon" />
+                    <h3>No Orders Found</h3>
+                    <p>Customer orders placed on the website will instantly appear right here.</p>
+                  </div>
+                ) : (
+                  <div className="orders-table-wrapper">
+                    <table className="admin-orders-table orders-responsive-table">
+                      <thead>
+                        <tr>
+                          <th className="col-sno mobile-only-col">S.No</th>
+                          <th className="desktop-only-col">Order Info</th>
+                          <th>Customer Name</th>
+                          <th className="mobile-only-col">Art Type</th>
+                          <th className="desktop-only-col">Artwork Spec</th>
+                          <th className="desktop-only-col">Reference Photo</th>
+                          <th className="desktop-only-col">Total Price</th>
+                          <th className="desktop-only-col">Status</th>
+                          <th className="desktop-only-col">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredOrders.map((order, index) => {
+                          const id = order._id || order.id || order.orderNumber || index;
+                          const name = order.customerName || order.name || 'Anonymous Customer';
+                          const phone = order.customerPhone || order.phone || '';
+                          const email = order.customerEmail || order.email || '';
+                          const cleanPhone = phone.replace(/\D/g, '');
+                          const status = order.status || 'Pending';
+                          const orderDate = new Date(order.createdAt || order.orderDate || Date.now()).toLocaleDateString(
+                            'en-IN',
+                            { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+                          );
+                          const whatsappText = encodeURIComponent(
+                            `Hello ${name}! This is Harsath Arts regarding your order (${order.orderNumber || ''}) for ${order.drawingType || 'artwork'}.`
+                          );
+
+                          return (
+                            <tr
+                              key={id}
+                              className={`order-clickable-row status-row-${status.toLowerCase().replace(' ', '-')}`}
+                              onClick={() => setSelectedOrderModal(order)}
+                            >
+                              <td className="order-sno-cell mobile-only-col">
+                                <span className="order-sno-badge">{index + 1}</span>
+                              </td>
+                              <td className="desktop-only-col">
+                                <span className="order-number-badge">{order.orderNumber || String(id).slice(-8)}</span>
+                                <span className="order-date-text">{orderDate}</span>
+                              </td>
+                              <td className="order-name-cell">
+                                <strong className="customer-name">{name}</strong>
+                                <div className="customer-contact-links desktop-only-links">
+                                  {cleanPhone && (
+                                    <a href={`tel:${cleanPhone}`} className="phone-link" onClick={(e) => e.stopPropagation()}>
+                                      <FaPhone /> {phone}
+                                    </a>
+                                  )}
+                                  {email && <span className="email-text">{email}</span>}
+                                </div>
+                              </td>
+                              <td className="order-art-cell mobile-only-col">
+                                <span className="art-type-tag">{order.drawingType || 'Pencil Art'}</span>
+                              </td>
+                              <td className="desktop-only-col">
+                                <span className="art-type-tag">{order.drawingType || 'Pencil Art'}</span>
+                                <span className="art-size-tag">Size: {order.size || 'A4'}</span>
+                              </td>
+                              <td className="desktop-only-col" onClick={(e) => e.stopPropagation()}>
+                                {order.referenceImage ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedImageModal(order.referenceImage)}
+                                    className="ref-thumb-btn"
+                                    title="Click to zoom image"
+                                  >
+                                    <img src={order.referenceImage} alt="Reference" />
+                                  </button>
+                                ) : (
+                                  <span className="no-photo-badge">No photo</span>
+                                )}
+                              </td>
+                              <td className="desktop-only-col">
+                                <strong>₹{Number(order.totalAmount || order.price || 0).toLocaleString('en-IN')}</strong>
+                              </td>
+                              <td className="desktop-only-col" onClick={(e) => e.stopPropagation()}>
+                                <select
+                                  value={status}
+                                  onChange={(e) => handleStatusChange(id, e.target.value)}
+                                  className={`status-selector status-${status.toLowerCase().replace(' ', '-')}`}
+                                >
+                                  <option value="Pending">Pending</option>
+                                  <option value="Accepted">Accepted</option>
+                                  <option value="Declined">Declined</option>
+                                  <option value="In Progress">In Progress</option>
+                                  <option value="Completed">Completed</option>
+                                  <option value="Delivered">Delivered</option>
+                                  <option value="Cancelled">Cancelled</option>
+                                </select>
+                              </td>
+                              <td className="desktop-only-col" onClick={(e) => e.stopPropagation()}>
+                                <div className="action-buttons-group">
+                                  {cleanPhone && (
+                                    <a
+                                      href={`https://wa.me/${cleanPhone.startsWith('91') ? cleanPhone : '91' + cleanPhone}?text=${whatsappText}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="action-btn-whatsapp"
+                                      title="Chat on WhatsApp"
+                                    >
+                                      <FaWhatsapp />
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteOrder(id)}
+                                    className="action-btn-delete"
+                                    title="Delete Order"
+                                  >
+                                    <FaTrash />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        {/* ─── TAB 2: MANAGE IMAGES ─── */}
+        {activeTab === 'images' && (
+          <section className="admin-tab-content">
+            <div className="media-section-topbar">
+              <button
+                type="button"
+                className="media-toggle-view-btn"
+                onClick={() => setShowImageUpload((prev) => !prev)}
+              >
+                {showImageUpload ? (
+                  <><FaArrowLeft /> Back to Images ({imageList.length})</>
+                ) : (
+                  <><FaPlus /> Upload Image</>
+                )}
+              </button>
+            </div>
+
+            {showImageUpload ? (
+              <div className="media-upload-single-wrap">
+                <div className="admin-card add-artwork-card">
+                  <div className="card-header">
+                    <h3><FaPlus /> Add Artwork Image</h3>
+                    <p>New image will appear immediately in the public gallery Images tab.</p>
+                  </div>
+
+                  {galleryMsg.text && (
+                    <div className={`gallery-banner-alert ${galleryMsg.type}`}>
+                      {galleryMsg.text}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleAddImage} className="add-artwork-form">
+                    <div className="form-group">
+                      <label>Artwork Title *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Realistic Pencil Portrait"
+                        value={newImage.title}
+                        onChange={(e) => setNewImage({ ...newImage, title: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label>Upload Artwork Photo *</label>
+                      <div className="artwork-upload-box">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          id="artwork-upload-input"
+                          onChange={handleArtworkImageUpload}
+                        />
+                        <label htmlFor="artwork-upload-input" className="file-dropzone-label">
+                          {uploadingImage ? (
+                            <span><FaSpinner className="spin-icon" /> Uploading to cloud...</span>
+                          ) : newImage.image ? (
+                            <span><FaCheckCircle className="check-icon" /> Photo Ready (Click to change)</span>
+                          ) : (
+                            <span><FaImages /> Choose drawing image file</span>
+                          )}
+                        </label>
+                      </div>
+                    </div>
+
+                    {newImage.image && (
+                      <div className="artwork-preview-container">
+                        <span className="preview-label">Live Preview:</span>
+                        <img src={newImage.image} alt="Preview" className="artwork-preview-thumb" />
+                      </div>
+                    )}
+
+                    <button type="submit" className="admin-primary-btn add-btn" disabled={uploadingImage}>
+                      <FaPlus /> Submit &amp; Publish Image
+                    </button>
+                  </form>
+                </div>
+              </div>
+            ) : (
+              <div className="admin-card existing-gallery-card">
+                <div className="card-header gallery-list-header">
+                  <div>
+                    <h3>Live Artwork Images ({imageList.length})</h3>
+                    <p>All images displayed in the public gallery.</p>
+                  </div>
+                  <button onClick={handleResetGallery} className="admin-outline-btn reset-btn pc-only-reset" title="Reset default items">
+                    Restore Defaults
+                  </button>
+                </div>
+
+                {loadingGallery ? (
+                  <div className="admin-loading-state">
+                    <FaSpinner className="spin-icon" /> Loading images...
+                  </div>
+                ) : imageList.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <FaImages className="empty-icon" />
+                    <h3>No Artwork Images</h3>
+                    <p>Click Upload Image above to add your first artwork.</p>
+                  </div>
+                ) : (
+                  <div className="admin-gallery-items-grid mobile-two-col-grid">
+                    {imageList.map((art) => {
+                      const artId = art.id || art._id;
+                      return (
+                        <div key={artId} className="admin-art-item-card">
+                          <div className="art-item-thumb-wrapper">
+                            <img src={art.image} alt={art.title} className="art-item-thumb" />
+                            <span className="art-category-pill pc-only-pill">{art.category || 'Pencil Art'}</span>
                             <button
-                              onClick={() => handleDeleteOrder(id)}
-                              className="action-btn-delete"
-                              title="Delete Order"
+                              type="button"
+                              onClick={() => handleDeleteArtwork(artId, art.title, false)}
+                              className="media-icon-delete-btn mobile-only-delete-icon"
+                              title="Delete Image"
+                              aria-label={`Delete ${art.title}`}
                             >
                               <FaTrash />
                             </button>
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+                          <div className="art-item-info">
+                            <h4 className="art-item-title">{art.title}</h4>
+                            {Number(art.price) > 0 && <span className="art-item-price pc-only-pill">₹{art.price}</span>}
 
-      {/* ─── TAB 2: MANAGE IMAGES ─── */}
-      {activeTab === 'images' && (
-        <section className="admin-tab-content">
-          <div className="gallery-admin-layout">
-            {/* Left: Add Artwork Image Form */}
-            <div className="admin-card add-artwork-card">
-              <div className="card-header">
-                <h3><FaPlus /> Add Artwork Image</h3>
-                <p>New image will appear immediately in the public gallery Images tab.</p>
+                            <div className="art-actions-row pc-only-actions">
+                              <button
+                                onClick={() => handleStartEditImage(art)}
+                                className="art-edit-btn"
+                                title="Edit Image Details"
+                              >
+                                <FaEdit /> Edit
+                              </button>
+                              <button
+                                onClick={() => handleDeleteArtwork(artId, art.title, false)}
+                                className="art-delete-btn"
+                                title="Remove from Main Website"
+                              >
+                                <FaTrash /> Remove
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
+            )}
+          </section>
+        )}
 
-              {galleryMsg.text && (
-                <div className={`gallery-banner-alert ${galleryMsg.type}`}>
-                  {galleryMsg.text}
+        {/* ─── TAB 3: MANAGE VIDEOS ─── */}
+        {activeTab === 'videos' && (
+          <section className="admin-tab-content">
+            <div className="media-section-topbar">
+              <button
+                type="button"
+                className="media-toggle-view-btn"
+                onClick={() => setShowVideoUpload((prev) => !prev)}
+              >
+                {showVideoUpload ? (
+                  <><FaArrowLeft /> Back to Videos ({videoList.length})</>
+                ) : (
+                  <><FaPlus /> Upload Video</>
+                )}
+              </button>
+            </div>
+
+            {showVideoUpload ? (
+              <div className="media-upload-single-wrap">
+                <div className="admin-card add-artwork-card">
+                  <div className="card-header">
+                    <h3><FaPlus /> Add Artwork Video</h3>
+                    <p>Upload a video file to appear in the public gallery.</p>
+                  </div>
+
+                  {videoMsg.text && (
+                    <div className={`gallery-banner-alert ${videoMsg.type}`}>
+                      {videoMsg.text}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleAddVideo} className="add-artwork-form">
+                    <div className="form-group">
+                      <label>Video Title *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Hyper-Realistic Shading Time-lapse"
+                        value={newVideo.title}
+                        onChange={(e) => setNewVideo({ ...newVideo, title: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label>Upload Video File (MP4, WEBM, MOV) *</label>
+                      <div className="artwork-upload-box">
+                        <input
+                          type="file"
+                          accept="video/*"
+                          id="video-upload-input"
+                          onChange={handleVideoFileUpload}
+                        />
+                        <label htmlFor="video-upload-input" className="file-dropzone-label">
+                          {uploadingVideoFile ? (
+                            <span><FaSpinner className="spin-icon" /> Uploading video...</span>
+                          ) : newVideo.videoUrl ? (
+                            <span><FaCheckCircle className="check-icon" /> Video Ready (Click to change)</span>
+                          ) : (
+                            <span><FaVideo /> Choose video file from device</span>
+                          )}
+                        </label>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="admin-primary-btn add-btn"
+                      disabled={uploadingVideoFile}
+                    >
+                      <FaPlus /> Submit &amp; Publish Video
+                    </button>
+                  </form>
+                </div>
+              </div>
+            ) : (
+              <div className="admin-card existing-gallery-card">
+                <div className="card-header gallery-list-header">
+                  <div>
+                    <h3>Live Artwork Videos ({videoList.length})</h3>
+                    <p>All videos available on the public website.</p>
+                  </div>
+                  <button onClick={handleResetGallery} className="admin-outline-btn reset-btn pc-only-reset" title="Reset default items">
+                    Restore Defaults
+                  </button>
+                </div>
+
+                {loadingGallery ? (
+                  <div className="admin-loading-state">
+                    <FaSpinner className="spin-icon" /> Loading videos...
+                  </div>
+                ) : videoList.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <FaVideo className="empty-icon" />
+                    <h3>No Artwork Videos</h3>
+                    <p>Click Upload Video above to add your first drawing video.</p>
+                  </div>
+                ) : (
+                  <div className="admin-gallery-items-grid mobile-two-col-grid">
+                    {videoList.map((vid) => {
+                      const vidId = vid.id || vid._id;
+                      return (
+                        <div key={vidId} className="admin-art-item-card video-card-item">
+                          <div className="art-item-thumb-wrapper video-wrapper">
+                            <img
+                              src={vid.image || getAutoThumbnail(vid.videoUrl)}
+                              alt={vid.title}
+                              className="art-item-thumb"
+                            />
+                            <span className="art-category-pill pc-only-pill">{vid.category || 'Video'}</span>
+                            <div className="video-card-play-badge">
+                              <FaPlay />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteArtwork(vidId, vid.title, true)}
+                              className="media-icon-delete-btn mobile-only-delete-icon"
+                              title="Delete Video"
+                              aria-label={`Delete ${vid.title}`}
+                            >
+                              <FaTrash />
+                            </button>
+                          </div>
+                          <div className="art-item-info">
+                            <h4 className="art-item-title">{vid.title}</h4>
+                            <span className="video-source-pill pc-only-pill" title={vid.videoUrl}>
+                              {vid.videoUrl ? 'Video Stream Ready' : 'Direct Upload'}
+                            </span>
+
+                            <div className="art-actions-row pc-only-actions">
+                              <button
+                                onClick={() => handleStartEditVideo(vid)}
+                                className="art-edit-btn"
+                                title="Edit Video Details"
+                              >
+                                <FaEdit /> Edit
+                              </button>
+                              <button
+                                onClick={() => handleDeleteArtwork(vidId, vid.title, true)}
+                                className="art-delete-btn"
+                                title="Remove from Main Website"
+                              >
+                                <FaTrash /> Remove
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ─── TAB 4: SERVICE PRICE MANAGEMENT ─── */}
+        {activeTab === 'prices' && (
+          <section className="admin-tab-content">
+            <div className="pricing-admin-container">
+
+              {priceMsg.text && (
+                <div className={`gallery-banner-alert ${priceMsg.type}`}>
+                  {priceMsg.text}
                 </div>
               )}
 
-              <form onSubmit={handleAddImage} className="add-artwork-form">
+              {loadingPrices ? (
+                <div className="admin-loading-state">
+                  <FaSpinner className="spin-icon" /> Loading service pricing...
+                </div>
+              ) : (
+                <div className="pricing-services-grid">
+                  {/* 1. Pencil Art Card */}
+                  <div className="pricing-service-card card-pencil">
+                    <div className="service-card-top">
+                      <div className="service-icon-badge pencil-badge">
+                        <FaPencilAlt />
+                      </div>
+                      <div>
+                        <h3 className="service-name">Pencil Art</h3>
+                        <span className="service-badge-pill">Graphite & Charcoal</span>
+                      </div>
+                    </div>
+                    <p className="service-card-desc">
+                      Handmade monochrome pencil portraits with micro-detailed graphite shading and realistic textures.
+                    </p>
+
+                    <div className="price-inputs-grid">
+                      {(['A4', 'A3', 'A2', 'A1']).map((size) => (
+                        <div key={size} className="price-input-box">
+                          <label className="price-size-label">
+                            <FaRulerCombined /> Size {size}
+                            <span className="dimension-sub">
+                              {size === 'A4' && '21 × 29.7 cm'}
+                              {size === 'A3' && '29.7 × 42 cm'}
+                              {size === 'A2' && '42 × 59.4 cm'}
+                              {size === 'A1' && '59.4 × 84.1 cm'}
+                            </span>
+                          </label>
+                          <div className="currency-input-wrapper">
+                            <span className="currency-symbol">₹</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={servicePrices?.pencil?.prices?.[size] ?? 0}
+                              onChange={(e) => handlePriceChange('pencil', size, e.target.value)}
+                              placeholder="Price"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="card-save-action">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveSingleServicePrice('pencil')}
+                        className="service-save-btn"
+                        disabled={savingPriceService !== null}
+                      >
+                        {savingPriceService === 'pencil' ? (
+                          <span><FaSpinner className="spin-icon" /> Saving...</span>
+                        ) : (
+                          <span><FaSave /> Update Pencil Art Prices</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 2. Color Art Card */}
+                  <div className="pricing-service-card card-color">
+                    <div className="service-card-top">
+                      <div className="service-icon-badge color-badge">
+                        <FaPalette />
+                      </div>
+                      <div>
+                        <h3 className="service-name">Color Art</h3>
+                        <span className="service-badge-pill color-pill">Prismacolor Realism</span>
+                      </div>
+                    </div>
+                    <p className="service-card-desc">
+                      Vibrant multi-layer color pencil portraits capturing luminous skin tones, authentic highlights, and warmth.
+                    </p>
+
+                    <div className="price-inputs-grid">
+                      {(['A4', 'A3', 'A2', 'A1']).map((size) => (
+                        <div key={size} className="price-input-box">
+                          <label className="price-size-label">
+                            <FaRulerCombined /> Size {size}
+                            <span className="dimension-sub">
+                              {size === 'A4' && '21 × 29.7 cm'}
+                              {size === 'A3' && '29.7 × 42 cm'}
+                              {size === 'A2' && '42 × 59.4 cm'}
+                              {size === 'A1' && '59.4 × 84.1 cm'}
+                            </span>
+                          </label>
+                          <div className="currency-input-wrapper">
+                            <span className="currency-symbol">₹</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={servicePrices?.color?.prices?.[size] ?? 0}
+                              onChange={(e) => handlePriceChange('color', size, e.target.value)}
+                              placeholder="Price"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="card-save-action">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveSingleServicePrice('color')}
+                        className="service-save-btn color-save-btn"
+                        disabled={savingPriceService !== null}
+                      >
+                        {savingPriceService === 'color' ? (
+                          <span><FaSpinner className="spin-icon" /> Saving...</span>
+                        ) : (
+                          <span><FaSave /> Update Color Art Prices</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* ─── TAB 5: CONTACT INQUIRIES ─── */}
+        {activeTab === 'messages' && (
+          <section className="admin-tab-content">
+            <div className="messages-card admin-card">
+              <div className="card-header">
+                <h3><FaComments /> Customer Inquiries & Contact Messages</h3>
+                <p>Messages received from the contact form on the home page.</p>
+              </div>
+
+              {loadingMessages ? (
+                <div className="admin-loading-state">
+                  <FaSpinner className="spin-icon" /> Loading messages...
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="admin-empty-state">
+                  <FaComments className="empty-icon" />
+                  <h3>No Messages Yet</h3>
+                  <p>When customers send a message via the Contact Us form, they will appear here.</p>
+                </div>
+              ) : (
+                <div className="messages-grid">
+                  {messages.map((msg) => {
+                    const id = msg._id || msg.id;
+                    const date = new Date(msg.createdAt || Date.now()).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric'
+                    });
+
+                    return (
+                      <div key={id} className="message-item-card">
+                        <div className="msg-header">
+                          <div>
+                            <h4 className="msg-sender">{msg.name}</h4>
+                            <a href={`mailto:${msg.email}`} className="msg-email">{msg.email}</a>
+                          </div>
+                          <span className="msg-date">{date}</span>
+                        </div>
+                        <p className="msg-body">"{msg.message}"</p>
+                        <div className="msg-footer">
+                          <a href={`mailto:${msg.email}?subject=Reply from Harsath Arts`} className="msg-reply-btn">
+                            Reply via Email
+                          </a>
+                          <button onClick={() => handleDeleteMessage(id)} className="msg-delete-btn" title="Delete">
+                            <FaTrash />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* ─── TAB 6: SETTINGS (DB STATUS & ADMIN PIN) ─── */}
+        {activeTab === 'settings' && (
+          <section className="admin-tab-content">
+            <div className="admin-settings-grid">
+              {/* DB & Backend Status Card */}
+              <div className="admin-card settings-card">
+                <div className="settings-card-header">
+                  <div className="settings-icon-box icon-db">
+                    <FaDatabase />
+                  </div>
+                  <div>
+                    <h3>Database &amp; API Status</h3>
+                    <p>Live connection health for MongoDB Atlas &amp; Express API</p>
+                  </div>
+                </div>
+
+                <div className="db-status-panel">
+                  <div className="db-status-row">
+                    <span>Connection State</span>
+                    <span
+                      className={`db-status-pill ${dbStatus.connected === true
+                          ? 'online'
+                          : dbStatus.connected === false
+                            ? 'offline'
+                            : 'checking'
+                        }`}
+                    >
+                      <span className="db-dot" />
+                      {dbStatus.checking
+                        ? 'Checking...'
+                        : dbStatus.connected === true
+                          ? 'Connected'
+                          : dbStatus.connected === false
+                            ? 'Disconnected'
+                            : 'Pending'}
+                    </span>
+                  </div>
+                  <div className="db-status-row">
+                    <span>Endpoint</span>
+                    <code>{getApiBaseUrl()}</code>
+                  </div>
+                  <div className="db-status-row">
+                    <span>Status Details</span>
+                    <strong>{dbStatus.message}</strong>
+                  </div>
+                  {dbStatus.lastChecked && (
+                    <div className="db-status-row">
+                      <span>Last Checked</span>
+                      <span>{dbStatus.lastChecked}</span>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="admin-primary-btn"
+                  onClick={checkDbConnection}
+                  disabled={dbStatus.checking}
+                >
+                  <FaSyncAlt className={dbStatus.checking ? 'spin-icon' : ''} />
+                  <span>{dbStatus.checking ? 'Testing...' : 'Test DB Connection'}</span>
+                </button>
+              </div>
+
+              {/* Change Admin Password / PIN Card */}
+              <div className="admin-card settings-card">
+                <div className="settings-card-header">
+                  <div className="settings-icon-box icon-key">
+                    <FaKey />
+                  </div>
+                  <div>
+                    <h3>Change Admin PIN</h3>
+                    <p>Update the passcode used to unlock this Admin Dashboard</p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleChangePin} className="settings-pin-form">
+                  <div className="form-group">
+                    <label>Current PIN *</label>
+                    <input
+                      type="password"
+                      value={pinForm.currentPin}
+                      onChange={(e) => setPinForm({ ...pinForm, currentPin: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>New PIN (min 4 characters) *</label>
+                    <input
+                      type="password"
+                      value={pinForm.newPin}
+                      onChange={(e) => setPinForm({ ...pinForm, newPin: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Confirm New PIN *</label>
+                    <input
+                      type="password"
+                      value={pinForm.confirmPin}
+                      onChange={(e) => setPinForm({ ...pinForm, confirmPin: e.target.value })}
+                      required
+                    />
+                  </div>
+
+                  {pinMsg.text && (
+                    <div className={`settings-alert ${pinMsg.type}`}>
+                      {pinMsg.text}
+                    </div>
+                  )}
+
+                  <div className="settings-pin-actions">
+                    <button type="submit" className="admin-primary-btn">
+                      <FaSave /> Save New PIN
+                    </button>
+                    <button type="button" className="admin-secondary-btn" onClick={handleResetPin}>
+                      <FaUndoAlt /> Reset Default
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ─── MODAL 1: EDIT ARTWORK IMAGE ─── */}
+        {editingImage && (
+          <div className="admin-edit-modal-overlay" onClick={() => setEditingImage(null)}>
+            <div className="admin-edit-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-edit-header">
+                <h3><FaEdit /> Edit Artwork Image</h3>
+                <button
+                  className="close-edit-btn"
+                  onClick={() => setEditingImage(null)}
+                  aria-label="Close edit modal"
+                >
+                  <FaTimes />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveImageEdit} className="edit-artwork-form">
                 <div className="form-group">
                   <label>Artwork Title *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Realistic Pencil Portrait"
-                    value={newImage.title}
-                    onChange={(e) => setNewImage({ ...newImage, title: e.target.value })}
+                    value={editingImage.title}
+                    onChange={(e) => setEditingImage({ ...editingImage, title: e.target.value })}
                   />
                 </div>
 
+                <div className="form-row-2">
+                  <div className="form-group">
+                    <label>Service Category</label>
+                    <select
+                      value={editingImage.category}
+                      onChange={(e) => setEditingImage({ ...editingImage, category: e.target.value })}
+                    >
+                      <option value="Pencil Art">Pencil Art</option>
+                      <option value="Color Art">Color Art</option>
+                      <option value="Charcoal Art">Charcoal Art</option>
+                      <option value="Portraits">Portraits</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Price (₹)</label>
+                    <input
+                      type="number"
+                      value={editingImage.price}
+                      onChange={(e) => setEditingImage({ ...editingImage, price: e.target.value })}
+                    />
+                  </div>
+                </div>
+
                 <div className="form-group">
-                  <label>Upload Artwork Photo *</label>
+                  <label>Change Photo (optional)</label>
                   <div className="artwork-upload-box">
                     <input
                       type="file"
                       accept="image/*"
-                      id="artwork-upload-input"
-                      onChange={handleArtworkImageUpload}
+                      id="edit-artwork-file"
+                      onChange={handleEditImageUploadHandler}
                     />
-                    <label htmlFor="artwork-upload-input" className="file-dropzone-label">
-                      {uploadingImage ? (
-                        <span><FaSpinner className="spin-icon" /> Uploading to cloud...</span>
-                      ) : newImage.image ? (
-                        <span><FaCheckCircle className="check-icon" /> Photo Ready (Click to change)</span>
+                    <label htmlFor="edit-artwork-file" className="file-dropzone-label">
+                      {editUploadingImage ? (
+                        <span><FaSpinner className="spin-icon" /> Uploading image...</span>
                       ) : (
-                        <span><FaImages /> Choose drawing image file</span>
+                        <span><FaImages /> Choose new file to replace photo</span>
                       )}
                     </label>
                   </div>
                 </div>
 
-                {newImage.image && (
+                <div className="form-group">
+                  <label>Or Image URL</label>
+                  <input
+                    type="url"
+                    value={editingImage.image?.startsWith('data:') ? '' : editingImage.image}
+                    onChange={(e) => setEditingImage({ ...editingImage, image: e.target.value })}
+                  />
+                </div>
+
+                {editingImage.image && (
                   <div className="artwork-preview-container">
-                    <span className="preview-label">Live Preview:</span>
-                    <img src={newImage.image} alt="Preview" className="artwork-preview-thumb" />
+                    <span className="preview-label">Current Photo:</span>
+                    <img src={editingImage.image} alt="Preview" className="artwork-preview-thumb" />
                   </div>
                 )}
 
-                <button type="submit" className="admin-primary-btn add-btn" disabled={uploadingImage}>
-                  <FaPlus /> Submit & Publish Image
-                </button>
+                <div className="form-group">
+                  <label>Description / Story</label>
+                  <textarea
+                    rows="3"
+                    value={editingImage.description}
+                    onChange={(e) => setEditingImage({ ...editingImage, description: e.target.value })}
+                  />
+                </div>
+
+                <div className="modal-edit-actions">
+                  <button
+                    type="button"
+                    className="admin-cancel-btn"
+                    onClick={() => setEditingImage(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="admin-primary-btn"
+                    disabled={editUploadingImage}
+                  >
+                    <FaSave /> Save Changes
+                  </button>
+                </div>
               </form>
             </div>
+          </div>
+        )}
 
-            {/* Right: Current Live Images Grid */}
-            <div className="admin-card existing-gallery-card">
-              <div className="card-header gallery-list-header">
-                <div>
-                  <h3>Live Artwork Images ({imageList.length})</h3>
-                  <p>All images displayed in the public gallery. Admin can Edit or Delete anytime.</p>
-                </div>
-                <button onClick={handleResetGallery} className="admin-outline-btn reset-btn" title="Reset default items">
-                  Restore Defaults
+        {/* ─── MODAL 2: EDIT ARTWORK VIDEO ─── */}
+        {editingVideo && (
+          <div className="admin-edit-modal-overlay" onClick={() => setEditingVideo(null)}>
+            <div className="admin-edit-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-edit-header">
+                <h3><FaEdit /> Edit Artwork Video</h3>
+                <button
+                  className="close-edit-btn"
+                  onClick={() => setEditingVideo(null)}
+                  aria-label="Close edit video modal"
+                >
+                  <FaTimes />
                 </button>
               </div>
 
-              {loadingGallery ? (
-                <div className="admin-loading-state">
-                  <FaSpinner className="spin-icon" /> Loading images...
-                </div>
-              ) : imageList.length === 0 ? (
-                <div className="admin-empty-state">
-                  <FaImages className="empty-icon" />
-                  <h3>No Artwork Images</h3>
-                  <p>Add your first artwork image using the form on the left.</p>
-                </div>
-              ) : (
-                <div className="admin-gallery-items-grid">
-                  {imageList.map((art) => {
-                    const artId = art.id || art._id;
-                    return (
-                      <div key={artId} className="admin-art-item-card">
-                        <div className="art-item-thumb-wrapper">
-                          <img src={art.image} alt={art.title} className="art-item-thumb" />
-                          <span className="art-category-pill">{art.category || 'Pencil Art'}</span>
-                        </div>
-                        <div className="art-item-info">
-                          <h4 className="art-item-title">{art.title}</h4>
-                          {Number(art.price) > 0 && <span className="art-item-price">₹{art.price}</span>}
-                          
-                          <div className="art-actions-row">
-                            <button
-                              onClick={() => handleStartEditImage(art)}
-                              className="art-edit-btn"
-                              title="Edit Image Details"
-                            >
-                              <FaEdit /> Edit
-                            </button>
-                            <button
-                              onClick={() => handleDeleteArtwork(artId, art.title, false)}
-                              className="art-delete-btn"
-                              title="Remove from Main Website"
-                            >
-                              <FaTrash /> Remove
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ─── TAB 3: MANAGE VIDEOS ─── */}
-      {activeTab === 'videos' && (
-        <section className="admin-tab-content">
-          <div className="gallery-admin-layout">
-            {/* Left: Add Artwork Video Form */}
-            <div className="admin-card add-artwork-card">
-              <div className="card-header">
-                <h3><FaPlus /> Add Artwork Video</h3>
-                <p>Upload a video file or paste a YouTube / Video URL to appear in the public gallery.</p>
-              </div>
-
-              {videoMsg.text && (
-                <div className={`gallery-banner-alert ${videoMsg.type}`}>
-                  {videoMsg.text}
-                </div>
-              )}
-
-              <form onSubmit={handleAddVideo} className="add-artwork-form">
+              <form onSubmit={handleSaveVideoEdit} className="edit-artwork-form">
                 <div className="form-group">
                   <label>Video Title *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Hyper-Realistic Shading Time-lapse"
-                    value={newVideo.title}
-                    onChange={(e) => setNewVideo({ ...newVideo, title: e.target.value })}
+                    value={editingVideo.title}
+                    onChange={(e) => setEditingVideo({ ...editingVideo, title: e.target.value })}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label>Upload Video File (MP4, WEBM, MOV) *</label>
+                  <label>Category</label>
+                  <select
+                    value={editingVideo.category}
+                    onChange={(e) => setEditingVideo({ ...editingVideo, category: e.target.value })}
+                  >
+                    <option value="Pencil Art Process">Pencil Art Process</option>
+                    <option value="Color Art Process">Color Art Process</option>
+                    <option value="Charcoal Tutorial">Charcoal Tutorial</option>
+                    <option value="Drawing Video">Drawing Video</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label>Video URL (YouTube, Vimeo, MP4 link) *</label>
+                  <input
+                    type="url"
+                    required
+                    value={editingVideo.videoUrl}
+                    onChange={(e) => setEditingVideo({ ...editingVideo, videoUrl: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Or Upload New Video File</label>
                   <div className="artwork-upload-box">
                     <input
                       type="file"
                       accept="video/*"
-                      id="video-upload-input"
-                      onChange={handleVideoFileUpload}
+                      id="edit-video-file"
+                      onChange={handleEditVideoFileUpload}
                     />
-                    <label htmlFor="video-upload-input" className="file-dropzone-label">
-                      {uploadingVideoFile ? (
+                    <label htmlFor="edit-video-file" className="file-dropzone-label">
+                      {editUploadingVideoFile ? (
                         <span><FaSpinner className="spin-icon" /> Uploading video...</span>
-                      ) : newVideo.videoUrl ? (
-                        <span><FaCheckCircle className="check-icon" /> Video Ready (Click to change)</span>
                       ) : (
-                        <span><FaVideo /> Choose video file from device</span>
+                        <span><FaVideo /> Replace video file</span>
                       )}
                     </label>
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  className="admin-primary-btn add-btn"
-                  disabled={uploadingVideoFile}
-                >
-                  <FaPlus /> Submit & Publish Video
-                </button>
+                <div className="form-group">
+                  <label>Thumbnail Photo (optional)</label>
+                  <div className="artwork-upload-box">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id="edit-video-thumb"
+                      onChange={handleEditVideoThumbUpload}
+                    />
+                    <label htmlFor="edit-video-thumb" className="file-dropzone-label">
+                      {editUploadingVideoThumb ? (
+                        <span><FaSpinner className="spin-icon" /> Uploading thumbnail...</span>
+                      ) : (
+                        <span><FaImages /> Change thumbnail photo</span>
+                      )}
+                    </label>
+                  </div>
+                </div>
+
+                {editingVideo.image && (
+                  <div className="artwork-preview-container">
+                    <span className="preview-label">Thumbnail Preview:</span>
+                    <img src={editingVideo.image} alt="Thumbnail Preview" className="artwork-preview-thumb" />
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label>Description</label>
+                  <textarea
+                    rows="3"
+                    value={editingVideo.description}
+                    onChange={(e) => setEditingVideo({ ...editingVideo, description: e.target.value })}
+                  />
+                </div>
+
+                <div className="modal-edit-actions">
+                  <button
+                    type="button"
+                    className="admin-cancel-btn"
+                    onClick={() => setEditingVideo(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="admin-primary-btn"
+                    disabled={editUploadingVideoFile || editUploadingVideoThumb}
+                  >
+                    <FaSave /> Save Changes
+                  </button>
+                </div>
               </form>
             </div>
-
-            {/* Right: Current Live Videos Grid */}
-            <div className="admin-card existing-gallery-card">
-              <div className="card-header gallery-list-header">
-                <div>
-                  <h3>Live Artwork Videos ({videoList.length})</h3>
-                  <p>All videos available on the public website. Admin can Edit or Delete anytime.</p>
-                </div>
-                <button onClick={handleResetGallery} className="admin-outline-btn reset-btn" title="Reset default items">
-                  Restore Defaults
-                </button>
-              </div>
-
-              {loadingGallery ? (
-                <div className="admin-loading-state">
-                  <FaSpinner className="spin-icon" /> Loading videos...
-                </div>
-              ) : videoList.length === 0 ? (
-                <div className="admin-empty-state">
-                  <FaVideo className="empty-icon" />
-                  <h3>No Artwork Videos</h3>
-                  <p>Add your first drawing process video using the form on the left.</p>
-                </div>
-              ) : (
-                <div className="admin-gallery-items-grid">
-                  {videoList.map((vid) => {
-                    const vidId = vid.id || vid._id;
-                    return (
-                      <div key={vidId} className="admin-art-item-card video-card-item">
-                        <div className="art-item-thumb-wrapper video-wrapper">
-                          <img
-                            src={vid.image || getAutoThumbnail(vid.videoUrl)}
-                            alt={vid.title}
-                            className="art-item-thumb"
-                          />
-                          <span className="art-category-pill">{vid.category || 'Video'}</span>
-                          <div className="video-card-play-badge">
-                            <FaPlay />
-                          </div>
-                        </div>
-                        <div className="art-item-info">
-                          <h4 className="art-item-title">{vid.title}</h4>
-                          <span className="video-source-pill" title={vid.videoUrl}>
-                            {vid.videoUrl ? 'Video Stream Ready' : 'Direct Upload'}
-                          </span>
-                          
-                          <div className="art-actions-row">
-                            <button
-                              onClick={() => handleStartEditVideo(vid)}
-                              className="art-edit-btn"
-                              title="Edit Video Details"
-                            >
-                              <FaEdit /> Edit
-                            </button>
-                            <button
-                              onClick={() => handleDeleteArtwork(vidId, vid.title, true)}
-                              className="art-delete-btn"
-                              title="Remove from Main Website"
-                            >
-                              <FaTrash /> Remove
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </div>
-        </section>
-      )}
+        )}
 
-      {/* ─── TAB 4: SERVICE PRICE MANAGEMENT ─── */}
-      {activeTab === 'prices' && (
-        <section className="admin-tab-content">
-          <div className="pricing-admin-container">
-            <div className="pricing-banner-header">
-              <div className="header-info">
-                <h2><FaTags /> Manage Service Prices</h2>
-                <p>
-                  Set separate prices for <strong>Pencil Art</strong> and <strong>Color Art</strong> across all common paper sizes (A4, A3, A2, A1).
-                  Changes automatically update the public Services section and Order page.
-                </p>
-              </div>
-              <div className="header-actions">
-                <button
-                  onClick={handleResetDefaultPrices}
-                  className="admin-outline-btn"
-                  title="Reset to default prices"
-                  disabled={savingPriceService !== null}
-                >
-                  <FaUndoAlt /> Reset Defaults
-                </button>
-                <button
-                  onClick={handleSaveAllPrices}
-                  className="admin-primary-btn save-all-btn"
-                  disabled={savingPriceService !== null}
-                >
-                  {savingPriceService === 'all' ? (
-                    <span><FaSpinner className="spin-icon" /> Saving...</span>
-                  ) : (
-                    <span><FaSave /> Save All Prices to Database</span>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {priceMsg.text && (
-              <div className={`gallery-banner-alert ${priceMsg.type}`}>
-                {priceMsg.text}
-              </div>
-            )}
-
-            {loadingPrices ? (
-              <div className="admin-loading-state">
-                <FaSpinner className="spin-icon" /> Loading service pricing...
-              </div>
-            ) : (
-              <div className="pricing-services-grid">
-                {/* 1. Pencil Art Card */}
-                <div className="pricing-service-card card-pencil">
-                  <div className="service-card-top">
-                    <div className="service-icon-badge pencil-badge">
-                      <FaPencilAlt />
-                    </div>
-                    <div>
-                      <h3 className="service-name">Pencil Art</h3>
-                      <span className="service-badge-pill">Graphite & Charcoal</span>
-                    </div>
-                  </div>
-                  <p className="service-card-desc">
-                    Handmade monochrome pencil portraits with micro-detailed graphite shading and realistic textures.
-                  </p>
-
-                  <div className="price-inputs-grid">
-                    {(['A4', 'A3', 'A2', 'A1']).map((size) => (
-                      <div key={size} className="price-input-box">
-                        <label className="price-size-label">
-                          <FaRulerCombined /> Size {size}
-                          <span className="dimension-sub">
-                            {size === 'A4' && '21 × 29.7 cm'}
-                            {size === 'A3' && '29.7 × 42 cm'}
-                            {size === 'A2' && '42 × 59.4 cm'}
-                            {size === 'A1' && '59.4 × 84.1 cm'}
-                          </span>
-                        </label>
-                        <div className="currency-input-wrapper">
-                          <span className="currency-symbol">₹</span>
-                          <input
-                            type="number"
-                            min="0"
-                            value={servicePrices?.pencil?.prices?.[size] ?? 0}
-                            onChange={(e) => handlePriceChange('pencil', size, e.target.value)}
-                            placeholder="Price"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="card-save-action">
-                    <button
-                      type="button"
-                      onClick={() => handleSaveSingleServicePrice('pencil')}
-                      className="service-save-btn"
-                      disabled={savingPriceService !== null}
-                    >
-                      {savingPriceService === 'pencil' ? (
-                        <span><FaSpinner className="spin-icon" /> Saving...</span>
-                      ) : (
-                        <span><FaSave /> Update Pencil Art Prices</span>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2. Color Art Card */}
-                <div className="pricing-service-card card-color">
-                  <div className="service-card-top">
-                    <div className="service-icon-badge color-badge">
-                      <FaPalette />
-                    </div>
-                    <div>
-                      <h3 className="service-name">Color Art</h3>
-                      <span className="service-badge-pill color-pill">Prismacolor Realism</span>
-                    </div>
-                  </div>
-                  <p className="service-card-desc">
-                    Vibrant multi-layer color pencil portraits capturing luminous skin tones, authentic highlights, and warmth.
-                  </p>
-
-                  <div className="price-inputs-grid">
-                    {(['A4', 'A3', 'A2', 'A1']).map((size) => (
-                      <div key={size} className="price-input-box">
-                        <label className="price-size-label">
-                          <FaRulerCombined /> Size {size}
-                          <span className="dimension-sub">
-                            {size === 'A4' && '21 × 29.7 cm'}
-                            {size === 'A3' && '29.7 × 42 cm'}
-                            {size === 'A2' && '42 × 59.4 cm'}
-                            {size === 'A1' && '59.4 × 84.1 cm'}
-                          </span>
-                        </label>
-                        <div className="currency-input-wrapper">
-                          <span className="currency-symbol">₹</span>
-                          <input
-                            type="number"
-                            min="0"
-                            value={servicePrices?.color?.prices?.[size] ?? 0}
-                            onChange={(e) => handlePriceChange('color', size, e.target.value)}
-                            placeholder="Price"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="card-save-action">
-                    <button
-                      type="button"
-                      onClick={() => handleSaveSingleServicePrice('color')}
-                      className="service-save-btn color-save-btn"
-                      disabled={savingPriceService !== null}
-                    >
-                      {savingPriceService === 'color' ? (
-                        <span><FaSpinner className="spin-icon" /> Saving...</span>
-                      ) : (
-                        <span><FaSave /> Update Color Art Prices</span>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ─── TAB 5: CONTACT INQUIRIES ─── */}
-      {activeTab === 'messages' && (
-        <section className="admin-tab-content">
-          <div className="messages-card admin-card">
-            <div className="card-header">
-              <h3><FaComments /> Customer Inquiries & Contact Messages</h3>
-              <p>Messages received from the contact form on the home page.</p>
-            </div>
-
-            {loadingMessages ? (
-              <div className="admin-loading-state">
-                <FaSpinner className="spin-icon" /> Loading messages...
-              </div>
-            ) : messages.length === 0 ? (
-              <div className="admin-empty-state">
-                <FaComments className="empty-icon" />
-                <h3>No Messages Yet</h3>
-                <p>When customers send a message via the Contact Us form, they will appear here.</p>
-              </div>
-            ) : (
-              <div className="messages-grid">
-                {messages.map((msg) => {
-                  const id = msg._id || msg.id;
-                  const date = new Date(msg.createdAt || Date.now()).toLocaleDateString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric'
-                  });
-
-                  return (
-                    <div key={id} className="message-item-card">
-                      <div className="msg-header">
-                        <div>
-                          <h4 className="msg-sender">{msg.name}</h4>
-                          <a href={`mailto:${msg.email}`} className="msg-email">{msg.email}</a>
-                        </div>
-                        <span className="msg-date">{date}</span>
-                      </div>
-                      <p className="msg-body">"{msg.message}"</p>
-                      <div className="msg-footer">
-                        <a href={`mailto:${msg.email}?subject=Reply from Harsath Arts`} className="msg-reply-btn">
-                          Reply via Email
-                        </a>
-                        <button onClick={() => handleDeleteMessage(id)} className="msg-delete-btn" title="Delete">
-                          <FaTrash />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ─── MODAL 1: EDIT ARTWORK IMAGE ─── */}
-      {editingImage && (
-        <div className="admin-edit-modal-overlay" onClick={() => setEditingImage(null)}>
-          <div className="admin-edit-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-edit-header">
-              <h3><FaEdit /> Edit Artwork Image</h3>
-              <button
-                className="close-edit-btn"
-                onClick={() => setEditingImage(null)}
-                aria-label="Close edit modal"
-              >
-                <FaTimes />
+        {/* High-Res Image Modal */}
+        {selectedImageModal && (
+          <div className="image-zoom-overlay" onClick={() => setSelectedImageModal(null)}>
+            <div className="image-zoom-card" onClick={(e) => e.stopPropagation()}>
+              <img src={selectedImageModal} alt="Enlarged Reference" />
+              <button className="close-zoom-btn" onClick={() => setSelectedImageModal(null)}>
+                ✕ Close
               </button>
             </div>
-
-            <form onSubmit={handleSaveImageEdit} className="edit-artwork-form">
-              <div className="form-group">
-                <label>Artwork Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={editingImage.title}
-                  onChange={(e) => setEditingImage({ ...editingImage, title: e.target.value })}
-                />
-              </div>
-
-              <div className="form-row-2">
-                <div className="form-group">
-                  <label>Service Category</label>
-                  <select
-                    value={editingImage.category}
-                    onChange={(e) => setEditingImage({ ...editingImage, category: e.target.value })}
-                  >
-                    <option value="Pencil Art">Pencil Art</option>
-                    <option value="Color Art">Color Art</option>
-                    <option value="Charcoal Art">Charcoal Art</option>
-                    <option value="Portraits">Portraits</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label>Price (₹)</label>
-                  <input
-                    type="number"
-                    value={editingImage.price}
-                    onChange={(e) => setEditingImage({ ...editingImage, price: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Change Photo (optional)</label>
-                <div className="artwork-upload-box">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    id="edit-artwork-file"
-                    onChange={handleEditImageUploadHandler}
-                  />
-                  <label htmlFor="edit-artwork-file" className="file-dropzone-label">
-                    {editUploadingImage ? (
-                      <span><FaSpinner className="spin-icon" /> Uploading image...</span>
-                    ) : (
-                      <span><FaImages /> Choose new file to replace photo</span>
-                    )}
-                  </label>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Or Image URL</label>
-                <input
-                  type="url"
-                  value={editingImage.image?.startsWith('data:') ? '' : editingImage.image}
-                  onChange={(e) => setEditingImage({ ...editingImage, image: e.target.value })}
-                />
-              </div>
-
-              {editingImage.image && (
-                <div className="artwork-preview-container">
-                  <span className="preview-label">Current Photo:</span>
-                  <img src={editingImage.image} alt="Preview" className="artwork-preview-thumb" />
-                </div>
-              )}
-
-              <div className="form-group">
-                <label>Description / Story</label>
-                <textarea
-                  rows="3"
-                  value={editingImage.description}
-                  onChange={(e) => setEditingImage({ ...editingImage, description: e.target.value })}
-                />
-              </div>
-
-              <div className="modal-edit-actions">
-                <button
-                  type="button"
-                  className="admin-cancel-btn"
-                  onClick={() => setEditingImage(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="admin-primary-btn"
-                  disabled={editUploadingImage}
-                >
-                  <FaSave /> Save Changes
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
-
-      {/* ─── MODAL 2: EDIT ARTWORK VIDEO ─── */}
-      {editingVideo && (
-        <div className="admin-edit-modal-overlay" onClick={() => setEditingVideo(null)}>
-          <div className="admin-edit-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-edit-header">
-              <h3><FaEdit /> Edit Artwork Video</h3>
-              <button
-                className="close-edit-btn"
-                onClick={() => setEditingVideo(null)}
-                aria-label="Close edit video modal"
-              >
-                <FaTimes />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveVideoEdit} className="edit-artwork-form">
-              <div className="form-group">
-                <label>Video Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={editingVideo.title}
-                  onChange={(e) => setEditingVideo({ ...editingVideo, title: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Category</label>
-                <select
-                  value={editingVideo.category}
-                  onChange={(e) => setEditingVideo({ ...editingVideo, category: e.target.value })}
-                >
-                  <option value="Pencil Art Process">Pencil Art Process</option>
-                  <option value="Color Art Process">Color Art Process</option>
-                  <option value="Charcoal Tutorial">Charcoal Tutorial</option>
-                  <option value="Drawing Video">Drawing Video</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Video URL (YouTube, Vimeo, MP4 link) *</label>
-                <input
-                  type="url"
-                  required
-                  value={editingVideo.videoUrl}
-                  onChange={(e) => setEditingVideo({ ...editingVideo, videoUrl: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Or Upload New Video File</label>
-                <div className="artwork-upload-box">
-                  <input
-                    type="file"
-                    accept="video/*"
-                    id="edit-video-file"
-                    onChange={handleEditVideoFileUpload}
-                  />
-                  <label htmlFor="edit-video-file" className="file-dropzone-label">
-                    {editUploadingVideoFile ? (
-                      <span><FaSpinner className="spin-icon" /> Uploading video...</span>
-                    ) : (
-                      <span><FaVideo /> Replace video file</span>
-                    )}
-                  </label>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Thumbnail Photo (optional)</label>
-                <div className="artwork-upload-box">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    id="edit-video-thumb"
-                    onChange={handleEditVideoThumbUpload}
-                  />
-                  <label htmlFor="edit-video-thumb" className="file-dropzone-label">
-                    {editUploadingVideoThumb ? (
-                      <span><FaSpinner className="spin-icon" /> Uploading thumbnail...</span>
-                    ) : (
-                      <span><FaImages /> Change thumbnail photo</span>
-                    )}
-                  </label>
-                </div>
-              </div>
-
-              {editingVideo.image && (
-                <div className="artwork-preview-container">
-                  <span className="preview-label">Thumbnail Preview:</span>
-                  <img src={editingVideo.image} alt="Thumbnail Preview" className="artwork-preview-thumb" />
-                </div>
-              )}
-
-              <div className="form-group">
-                <label>Description</label>
-                <textarea
-                  rows="3"
-                  value={editingVideo.description}
-                  onChange={(e) => setEditingVideo({ ...editingVideo, description: e.target.value })}
-                />
-              </div>
-
-              <div className="modal-edit-actions">
-                <button
-                  type="button"
-                  className="admin-cancel-btn"
-                  onClick={() => setEditingVideo(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="admin-primary-btn"
-                  disabled={editUploadingVideoFile || editUploadingVideoThumb}
-                >
-                  <FaSave /> Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* High-Res Image Modal */}
-      {selectedImageModal && (
-        <div className="image-zoom-overlay" onClick={() => setSelectedImageModal(null)}>
-          <div className="image-zoom-card" onClick={(e) => e.stopPropagation()}>
-            <img src={selectedImageModal} alt="Enlarged Reference" />
-            <button className="close-zoom-btn" onClick={() => setSelectedImageModal(null)}>
-              ✕ Close
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
