@@ -60,173 +60,60 @@ const ORDERS_STORAGE_KEY = 'harsath_customer_orders_v2';
 const FEEDBACKS_STORAGE_KEY = 'harsath_feedbacks_v2';
 
 export const orderApi = {
-  // Create new order
+  // Create new order (MongoDB is single source of truth)
   createOrder: async (orderData) => {
-    const year = new Date().getFullYear();
-    let nextSeq = 1;
-    try {
-      const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-      for (const ord of existing) {
-        const num = String(ord.orderNumber || '');
-        if (/^\d{7,}$/.test(num)) {
-          const seqPart = parseInt(num.slice(4), 10);
-          if (!Number.isNaN(seqPart) && seqPart >= nextSeq) nextSeq = seqPart + 1;
-        }
-      }
-    } catch (_) {}
-
-    const localOrder = {
-      ...orderData,
-      id: `ord_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-      orderNumber: `${year}${String(nextSeq).padStart(3, '0')}`,
-      orderDate: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      status: 'Pending'
-    };
-
-    // 1. Always save in local storage first so orders are never lost
-    try {
-      const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-      existing.unshift(localOrder);
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(existing));
-      window.dispatchEvent(new CustomEvent('harsath_orders_updated'));
-    } catch (e) {
-      console.warn('Local storage error:', e);
-    }
-
-    // 2. Try sending to backend (cap timeout so slow/cold-start server doesn't stall UI)
-    try {
-      const response = await api.post('/orders', orderData, { timeout: 10000 });
-      const serverOrderNum = response.data?.orderNumber;
-      if (serverOrderNum) {
-        try {
-          const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-          const updated = existing.map((o) =>
-            o.id === localOrder.id ? { ...o, orderNumber: serverOrderNum, _id: response.data?.orderId || o._id } : o
-          );
-          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(updated));
-        } catch (_) {}
-      }
-      return response.data;
-    } catch (err) {
-      console.log('Backend offline or slow; saved order locally:', err.message);
-      return { success: true, local: true, orderNumber: localOrder.orderNumber, data: localOrder };
-    }
+    const response = await api.post('/orders', orderData, { timeout: 15000 });
+    window.dispatchEvent(new CustomEvent('harsath_orders_updated'));
+    return response.data;
   },
 
-  // Track single order by orderNumber
+  // Track single order by orderNumber from MongoDB
   trackOrder: async (orderNumber) => {
     const cleanId = String(orderNumber || '').replace(/^#/, '').trim();
     if (!cleanId) {
       throw new Error('Please enter a valid Order ID.');
     }
 
-    try {
-      const response = await api.get(`/orders/track/${encodeURIComponent(cleanId)}`, { timeout: 10000 });
-      if (response.data?.success && response.data?.order) {
-        return response.data.order;
-      }
-    } catch (err) {
-      // If server returned 404, check localStorage fallback before failing
-      if (err?.status && err.status !== 404) {
-        console.warn('Track order server fallback:', err.message);
-      }
+    const response = await api.get(`/orders/track/${encodeURIComponent(cleanId)}`, { timeout: 10000 });
+    if (response.data?.success && response.data?.order) {
+      return response.data.order;
     }
-
-    try {
-      const localList = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-      const found = localList.find((o) => {
-        const num = String(o.orderNumber || '').toLowerCase();
-        const target = cleanId.toLowerCase();
-        return num === target || num === `ord-${target}`;
-      });
-      if (found) return found;
-    } catch (_) {}
 
     throw new Error(`No order found with ID "${cleanId}".`);
   },
 
-  // Get all orders (Backend + Local sync)
+  // Get all orders directly from MongoDB (reflects DB deletes/updates immediately)
   getOrders: async () => {
-    let localList = [];
-    try {
-      localList = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-    } catch (e) {
-      localList = [];
+    const response = await api.get('/orders', { timeout: 10000 });
+    let backendList = [];
+    if (Array.isArray(response.data)) {
+      backendList = response.data;
+    } else if (response.data?.orders && Array.isArray(response.data.orders)) {
+      backendList = response.data.orders;
     }
 
+    const sorted = backendList
+      .map((item) => ({ ...item, status: item.status || 'Pending' }))
+      .sort((a, b) => new Date(b.createdAt || b.orderDate || 0) - new Date(a.createdAt || a.orderDate || 0));
+
     try {
-      const response = await api.get('/orders', { timeout: 6000 });
-      let backendList = [];
-      if (Array.isArray(response.data)) {
-        backendList = response.data;
-      } else if (response.data?.orders && Array.isArray(response.data.orders)) {
-        backendList = response.data.orders;
-      }
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(sorted));
+    } catch (_) {}
 
-      // Merge and deduplicate
-      const map = new Map();
-      localList.forEach(item => {
-        const key = item._id || item.id || item.orderNumber;
-        map.set(key, item);
-      });
-      backendList.forEach(item => {
-        const key = item._id || item.id || item.orderNumber;
-        // Keep updated status if available
-        map.set(key, { ...item, status: item.status || 'Pending' });
-      });
-
-      const merged = Array.from(map.values()).sort(
-        (a, b) => new Date(b.createdAt || b.orderDate || 0) - new Date(a.createdAt || a.orderDate || 0)
-      );
-
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(merged));
-      return merged;
-    } catch {
-      return localList;
-    }
+    return sorted;
   },
 
-  // Update order status (Pending, In Progress, Completed, Delivered, Cancelled)
+  // Update order status in MongoDB
   updateOrderStatus: async (orderId, newStatus) => {
-    try {
-      const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-      const updated = existing.map(o => {
-        if (o._id === orderId || o.id === orderId || o.orderNumber === orderId) {
-          return { ...o, status: newStatus };
-        }
-        return o;
-      });
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new CustomEvent('harsath_orders_updated'));
-    } catch (e) {
-      console.warn(e);
-    }
-
-    try {
-      await api.put(`/orders/${orderId}`, { status: newStatus }, { timeout: 4000 });
-    } catch {
-      // Local status already updated
-    }
+    await api.put(`/orders/${orderId}`, { status: newStatus }, { timeout: 8000 });
+    window.dispatchEvent(new CustomEvent('harsath_orders_updated'));
     return true;
   },
 
-  // Delete an order
+  // Delete an order from MongoDB
   deleteOrder: async (orderId) => {
-    try {
-      const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-      const filtered = existing.filter(o => o._id !== orderId && o.id !== orderId && o.orderNumber !== orderId);
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(filtered));
-      window.dispatchEvent(new CustomEvent('harsath_orders_updated'));
-    } catch (e) {
-      console.warn(e);
-    }
-
-    try {
-      await api.delete(`/orders/${orderId}`, { timeout: 4000 });
-    } catch {
-      // Local removal already done
-    }
+    await api.delete(`/orders/${orderId}`, { timeout: 8000 });
+    window.dispatchEvent(new CustomEvent('harsath_orders_updated'));
     return true;
   },
 
@@ -259,64 +146,25 @@ export const orderApi = {
     }
   },
 
-  // Submit contact message
+  // Submit contact message directly to MongoDB
   submitFeedback: async (feedbackData) => {
-    const localItem = {
-      ...feedbackData,
-      id: `fb_${Date.now()}`,
-      createdAt: new Date().toISOString()
-    };
-    try {
-      const existing = JSON.parse(localStorage.getItem(FEEDBACKS_STORAGE_KEY) || '[]');
-      existing.unshift(localItem);
-      localStorage.setItem(FEEDBACKS_STORAGE_KEY, JSON.stringify(existing));
-    } catch (e) {
-      console.warn(e);
-    }
-
-    try {
-      const response = await api.post('/feedback', feedbackData);
-      return response.data;
-    } catch {
-      return { success: true, local: true, data: localItem };
-    }
+    const response = await api.post('/feedback', feedbackData);
+    return response.data;
   },
 
-  // Get all feedback messages
+  // Get all feedback messages directly from MongoDB
   getFeedbacks: async () => {
-    let localList = [];
+    const res = await api.get('/feedback', { timeout: 8000 });
+    const list = Array.isArray(res.data) ? res.data : [];
+    const sorted = list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     try {
-      localList = JSON.parse(localStorage.getItem(FEEDBACKS_STORAGE_KEY) || '[]');
-    } catch {
-      localList = [];
-    }
-
-    try {
-      const res = await api.get('/feedback', { timeout: 5000 });
-      if (Array.isArray(res.data)) {
-        const map = new Map();
-        localList.forEach(item => map.set(item._id || item.id, item));
-        res.data.forEach(item => map.set(item._id || item.id, item));
-        const merged = Array.from(map.values()).sort(
-          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-        );
-        localStorage.setItem(FEEDBACKS_STORAGE_KEY, JSON.stringify(merged));
-        return merged;
-      }
-    } catch {
-      // return local
-    }
-    return localList;
+      localStorage.setItem(FEEDBACKS_STORAGE_KEY, JSON.stringify(sorted));
+    } catch (_) {}
+    return sorted;
   },
 
   deleteFeedback: async (id) => {
-    try {
-      const existing = JSON.parse(localStorage.getItem(FEEDBACKS_STORAGE_KEY) || '[]');
-      const filtered = existing.filter(f => f._id !== id && f.id !== id);
-      localStorage.setItem(FEEDBACKS_STORAGE_KEY, JSON.stringify(filtered));
-    } catch (e) {
-      console.warn(e);
-    }
+    await api.delete(`/feedback/${id}`, { timeout: 8000 });
     return true;
   },
 

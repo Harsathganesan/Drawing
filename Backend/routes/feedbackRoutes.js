@@ -53,4 +53,19 @@ router.get('/', async (req, res) => {
   }
 });
 
+// @route   DELETE api/feedback/:id
+// @desc    Delete feedback message from MongoDB
+router.delete('/:id', async (req, res) => {
+  try {
+    const deleted = await Feedback.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Message not found' });
+    }
+    res.status(200).json({ success: true, message: 'Feedback deleted' });
+  } catch (error) {
+    console.error('Delete Feedback Error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete feedback' });
+  }
+});
+
 module.exports = router;
